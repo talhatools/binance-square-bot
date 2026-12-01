@@ -212,7 +212,7 @@ def main():
         "--post-style",
         type=str,
         default=None,
-        help="Copywriting post style: sniper, technical, clean, conversational, danger_zone, whale, reversal, or auto.",
+        help="Copywriting post style: cryptonexus (default), clean, sniper, technical, conversational, danger_zone, whale, reversal, or auto.",
     )
     parser.add_argument(
         "--preview-styles",

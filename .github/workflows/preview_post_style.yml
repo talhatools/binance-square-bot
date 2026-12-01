@@ -8,6 +8,7 @@ on:
         required: true
         type: choice
         options:
+          - 'cryptonexus ➔ SHORT/LONG $COIN /USDT: Bias, Entry, TP1-3 (%), SL, Why, Plan A & Plan B'
           - 'sniper ➔ 🚀 Guys, LONG $BTC Now! Entry: $92k | TP: $95k | SL: $90k'
           - 'technical ➔ BTC structure. 🟢 LONG $BTC | Bias: Bullish | Entry, TPs (%), MA20, RSI'
           - 'clean ➔ $BTC BIG LONG : Clean Setup | 📍 Entry | 🛑 SL | 🎯 TP1-3'
@@ -15,8 +16,8 @@ on:
           - 'danger_zone ➔ $BTC IS ENTERING CRITICAL DANGER ZONE ... WATCHING FOR UNWIND'
           - 'whale ➔ $BTC The harder they dump, harder the reversal! Whale trap thesis'
           - 'reversal ➔ I’m going to open a BIG LONG on $BTC here. Catch recovery wave!'
-          - 'all ➔ (Show ALL 7 styles dummy preview together)'
-        default: 'sniper ➔ 🚀 Guys, LONG $BTC Now! Entry: $92k | TP: $95k | SL: $90k'
+          - 'all ➔ (Show ALL styles dummy preview together)'
+        default: 'cryptonexus ➔ SHORT/LONG $COIN /USDT: Bias, Entry, TP1-3 (%), SL, Why, Plan A & Plan B'
       coin:
         description: 'Coin for dummy preview (e.g. BTC, ETH, SOL):'
         required: false

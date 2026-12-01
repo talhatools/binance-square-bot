@@ -98,7 +98,7 @@ class Settings:
         default_factory=lambda: os.getenv("CHART_TIMEFRAME", "4h").strip().lower()
     )
     post_style: str = field(
-        default_factory=lambda: os.getenv("POST_STYLE", "clean").strip().lower()
+        default_factory=lambda: os.getenv("POST_STYLE", "cryptonexus").strip().lower()
     )
 
     # Notifications & Alerts (Discord/Slack Webhook or Telegram Bot)

@@ -175,8 +175,9 @@
     <div class="form-group">
         <label for="styleSelect">👉 Choose Post Style (Select karein):</label>
         <select id="styleSelect" class="select-box" onchange="updatePostPreview()">
+            <option value="cryptonexus" selected>🎯 cryptonexus (Creator Default Plan A/B Style)</option>
+            <option value="clean">✨ clean (Clean Trading Setup)</option>
             <option value="sniper">⚡ sniper (Ultra-Short & Fast Alert)</option>
-            <option value="clean" selected>✨ clean (Clean Trading Setup)</option>
             <option value="technical">📊 technical (In-depth Multi-TF TA & % Targets)</option>
             <option value="conversational">💬 conversational (Community Question Hook)</option>
             <option value="danger_zone">⚠️ danger_zone (Breakdown / Liquidity Trap)</option>
@@ -206,6 +207,51 @@
 <script>
     // Exact benchmark dummy posts for each style (Consistent, 100% deterministic)
     const DUMMY_POSTS = {
+        "cryptonexus": {
+            title: "🎯 STYLE: CRYPTONEXUS (Creator Default Plan A/B Style)",
+            desc: "CryptoNexus / Pro Desk style (No emojis). Structured Entry, TP1-TP3 (%), SL (%), Why Signals, Plan A & Plan B invalidation.",
+            text: `BNB is losing its short-term trend while the daily picture stays mixed.
+
+SHORT $BNB /USDT: expecting price to go
+
+DOWN
+
+Bias: SHORT. Leaning
+
+Entry: 729.799-730.561
+
+TP1: 720.675 (-1.3%)
+
+TP2: 714.338 (-2.2%)
+
+TP3: 704.833 (-3.5%)
+
+SL: 742.854 (+1.7%)
+
+Plan: enter only inside the zone, take half at TP1, then move the stop to entry.
+
+Note: moderate conviction only, keep size light.
+
+Why SHORT? 6/12 signals agree, 0 against.
+
+4h trend down (below EMA50 & EMA200)
+
+1h trend down (below EMA50 & EMA200)
+
+Sellers have the momentum (4h RSI 43.6)
+
+Plan A:
+
+If price breaks the recent low, the 4h bearish stack and RSI below 45 suggest it could drop toward the first target.
+
+Plan B (invalidation):
+
+If price reclaims the entry high at 730.561, the short setup fails and I would exit immediately.
+
+Where would you place your stop on this trade?
+
+Full setup on the chart below.`
+        },
         "sniper": {
             title: "⚡ STYLE: SNIPER (Ultra-Short Alert)",
             desc: "Fast mobile traders ke liye ultra-short signal call. Direct entry, TPs aur SL bina kisi lambi tafseel ke.",

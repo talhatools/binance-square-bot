@@ -35,10 +35,11 @@ on:
         type: string
         default: ''
       post_style:
-        description: 'Post Copywriting Style (clean=Clean Setup, sniper=Short Alert, technical=In-depth TA, auto=Rotate All, conversational=Question Hook, danger_zone=Breakdown Trap, whale=Smart Money, reversal=Trend Reversal)'
+        description: 'Post Copywriting Style (cryptonexus=Creator Default Plan A/B Style, clean=Clean Setup, sniper=Short Alert, technical=In-depth TA, auto=Rotate All, conversational=Question Hook, danger_zone=Breakdown Trap, whale=Smart Money, reversal=Trend Reversal)'
         required: false
         type: choice
         options:
+          - cryptonexus
           - clean
           - auto
           - sniper
@@ -47,7 +48,7 @@ on:
           - danger_zone
           - whale
           - reversal
-        default: 'clean'
+        default: 'cryptonexus'
 
 concurrency:
   group: binance-square-posting
@@ -90,7 +91,7 @@ jobs:
           CHART_STYLE: ${{ github.event.inputs.chart_style || vars.CHART_STYLE || 'tradingview' }}
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || '4h' }}
           WATERMARK_TEXT: ${{ vars.WATERMARK_TEXT || secrets.WATERMARK_TEXT || 'Talha Sniper' }}
-          POST_STYLE: ${{ github.event.inputs.post_style || vars.POST_STYLE || 'clean' }}
+          POST_STYLE: ${{ github.event.inputs.post_style || vars.POST_STYLE || 'cryptonexus' }}
           MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || vars.MIN_24H_QUOTE_VOLUME || '25000000' }}
           COOLDOWN_HOURS: "3"
           DAILY_POST_LIMIT: "100"
@@ -139,7 +140,7 @@ jobs:
         run: |
           echo "## 📢 Binance Square Run Summary" >> $GITHUB_STEP_SUMMARY
           echo "- **Chart Visual Style:** \`${{ github.event.inputs.chart_style || 'tradingview' }} (4H)\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Post Copywriting Style:** \`${{ github.event.inputs.post_style || 'clean' }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Post Copywriting Style:** \`${{ github.event.inputs.post_style || 'cryptonexus' }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f data/latest_post.txt ]; then
             echo "### 📝 Published Post Content Preview:" >> $GITHUB_STEP_SUMMARY

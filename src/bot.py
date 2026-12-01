@@ -36,7 +36,7 @@ class PostingBot:
             max_retries=settings.max_retries,
             retry_delay_base=settings.retry_delay_base,
             disable_api=settings.disable_claude_api,
-            default_post_style=getattr(settings, "post_style", "clean"),
+            default_post_style=getattr(settings, "post_style", "cryptonexus"),
         )
         self.publisher = SquarePublisher(
             api_key=settings.square_openapi_key,
@@ -181,8 +181,8 @@ class PostingBot:
             logger.info(f"Evaluating Candidate: {symbol} (Score: {candidate['score']})")
 
             try:
-                df_1h = self.client.get_klines(symbol, interval="1h", limit=100)
-                df_4h = self.client.get_klines(symbol, interval="4h", limit=80)
+                df_1h = self.client.get_klines(symbol, interval="1h", limit=210)
+                df_4h = self.client.get_klines(symbol, interval="4h", limit=210)
             except Exception as exc:
                 logger.warning(f"Failed to fetch klines for {symbol}: {exc}")
                 continue
@@ -248,7 +248,7 @@ class PostingBot:
 
         # 6. Draft Text with Claude API (or Fallback Template)
         try:
-            chosen_post_style = post_style or getattr(self.settings, "post_style", "clean")
+            chosen_post_style = post_style or getattr(self.settings, "post_style", "cryptonexus")
             post_text = self.ai_writer.generate_post_text(setup, post_style=chosen_post_style)
             logger.info(f"Generated Post Content ({len(post_text)} chars) [Style: {chosen_post_style}]:\n{post_text}")
 

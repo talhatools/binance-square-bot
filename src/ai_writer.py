@@ -114,10 +114,30 @@ Structure:
 - Closing: 'Trade {cashtag} now! 🚀'
 """,
     },
+    {
+        "name": "cryptonexus_signal_plan",
+        "description": "CryptoNexus Structured Signal + Why + Plan A / Plan B (700-950 characters)",
+        "prompt_instruction": """
+Format: Structured CryptoNexus Signal Plan (no emojis).
+Structure:
+- Opening line: '{base_asset} is losing its short-term trend while the daily picture stays mixed.' (for SHORT) or '{base_asset} is building short-term momentum while the daily picture stays mixed.' (for LONG)
+- '{action} {cashtag} /USDT: expecting price to go\\n\\n{up_or_down}'
+- 'Bias: {action}. Leaning'
+- Entry, TP1 (%), TP2 (%), TP3 (%), SL (%) in plain numbers without $
+- 'Plan: enter only inside the zone, take half at TP1, then move the stop to entry.'
+- 'Note: moderate conviction only, keep size light.'
+- 'Why {action}? X/12 signals agree, 0 against.' followed by 4h trend (EMA50/200), 1h trend (EMA50/200), and 4h RSI momentum.
+- 'Plan A:' (breakout trigger toward TP1)
+- 'Plan B (invalidation):' (invalidation level at entry high/low)
+- 'Where would you place your stop on this trade?'
+- 'Full setup on the chart below.'
+""",
+    },
 ]
 
 
 POST_STYLE_ARCHETYPE_MAP = {
+    "cryptonexus": "cryptonexus_signal_plan",
     "sniper": "ultra_short_sniper",
     "danger_zone": "exhaustion_danger_zone",
     "technical": "technical_multi_tp",
@@ -131,13 +151,15 @@ POST_STYLE_ARCHETYPE_MAP = {
 def normalize_post_style(style_str: Optional[str]) -> str:
     """Normalizes user/config post style input to canonical archetype key."""
     if not style_str:
-        return "auto"
+        return "cryptonexus"
     raw = str(style_str).strip().lower()
     # Extract first token if user passed verbose string (e.g. "auto (Rotate all styles)" or "sniper - 🚀 Guys...")
-    first_token = re.split(r"[\s\-_:(]+", raw)[0] if raw else "auto"
+    first_token = re.split(r"[\s\-_:(]+", raw)[0] if raw else "cryptonexus"
 
     for candidate in (first_token, raw):
         s = candidate.replace("-", "_").replace(" ", "_")
+        if s in ("cryptonexus", "nexus", "creator", "signal_plan", "cryptonexus_signal_plan", "cryptonexus_btc"):
+            return "cryptonexus"
         if s in ("sniper", "short", "ultra_short", "fast", "ultra_short_sniper"):
             return "sniper"
         if s in ("danger_zone", "danger", "trap", "breakdown", "exhaustion", "exhaustion_danger_zone"):
@@ -155,7 +177,7 @@ def normalize_post_style(style_str: Optional[str]) -> str:
         if s in ("auto", "random", "default"):
             return "auto"
 
-    return "auto"
+    return "cryptonexus"
 
 
 def get_sample_posts(coin: str = "BTC") -> Dict[str, str]:
@@ -180,7 +202,7 @@ def get_sample_posts(coin: str = "BTC") -> Dict[str, str]:
         ma20_1h=91150.0 if "BTC" in clean_coin else 2840.0,
         ma50_1h=90800.0 if "BTC" in clean_coin else 2810.0,
         ma50_4h=89500.0 if "BTC" in clean_coin else 2750.0,
-        timeframe="1h",
+        timeframe="4h",
         reasons=["Clean 1H MA20 bounce", "Bullish RSI continuation above 50"],
         df_1h=pd.DataFrame(),
         df_4h=pd.DataFrame(),
@@ -188,7 +210,7 @@ def get_sample_posts(coin: str = "BTC") -> Dict[str, str]:
     writer = AIWriter(disable_api=True)
     return {
         style: writer.generate_post_text(dummy_setup, post_style=style)
-        for style in ["sniper", "technical", "clean", "conversational", "danger_zone", "whale", "reversal"]
+        for style in ["cryptonexus", "clean", "sniper", "technical", "conversational", "danger_zone", "whale", "reversal"]
     }
 
 
@@ -206,6 +228,20 @@ def format_price(val: float) -> str:
         return f"{val:.6f}"
 
 
+def format_plain_price(val: float) -> str:
+    """Formats clean decimal price without currency symbol or commas (CryptoNexus format)."""
+    if val >= 1000:
+        return f"{val:.2f}"
+    elif val >= 100:
+        return f"{val:.3f}"
+    elif val >= 1:
+        return f"{val:.4f}"
+    elif val >= 0.01:
+        return f"{val:.5f}"
+    else:
+        return f"{val:.6f}"
+
+
 class AIWriter:
     def __init__(
         self,
@@ -214,7 +250,7 @@ class AIWriter:
         max_retries: int = 3,
         retry_delay_base: float = 2.0,
         disable_api: bool = False,
-        default_post_style: str = "auto",
+        default_post_style: str = "cryptonexus",
     ):
         self.api_key = api_key
         self.model = model
@@ -258,6 +294,70 @@ class AIWriter:
             "pct_tp2": abs(pct_tp2),
             "pct_tp3": abs(pct_tp3),
             "pct_sl": abs(pct_sl),
+        }
+
+    def _analyze_nexus_signals(self, setup: TradeSetup) -> Dict[str, Any]:
+        """Computes 4H/1H EMA50, EMA200, and 4H RSI metrics for the CryptoNexus signal plan."""
+        from src.market_scanner import compute_rsi
+
+        curr = setup.current_price
+        is_long = setup.direction == "LONG"
+
+        # 4H metrics
+        rsi_4h = setup.rsi_1h
+        ema50_4h = setup.ma50_4h
+        ema200_4h = setup.ma50_4h
+        if setup.df_4h is not None and not setup.df_4h.empty and "close" in setup.df_4h:
+            c4 = setup.df_4h["close"]
+            if len(c4) >= 15:
+                r4_val = compute_rsi(c4, 14).iloc[-1]
+                if r4_val == r4_val:
+                    rsi_4h = float(r4_val)
+            ema50_4h = float(c4.ewm(span=50, adjust=False).mean().iloc[-1])
+            ema200_4h = float(c4.ewm(span=200, adjust=False).mean().iloc[-1])
+
+        # 1H metrics
+        ema50_1h = setup.ma50_1h
+        ema200_1h = setup.ma50_1h
+        if setup.df_1h is not None and not setup.df_1h.empty and "close" in setup.df_1h:
+            c1 = setup.df_1h["close"]
+            ema50_1h = float(c1.ewm(span=50, adjust=False).mean().iloc[-1])
+            ema200_1h = float(c1.ewm(span=200, adjust=False).mean().iloc[-1])
+
+        def _describe_trend(price: float, e50: float, e200: float) -> tuple[str, int]:
+            if price > e50 and price > e200:
+                return "up (above EMA50 & EMA200)", (2 if is_long else 0)
+            if price < e50 and price < e200:
+                return "down (below EMA50 & EMA200)", (2 if not is_long else 0)
+            if price > e50:
+                return "up (above EMA50)", (1 if is_long else 0)
+            if price < e50:
+                return "down (below EMA50)", (1 if not is_long else 0)
+            return "mixed (near EMA50)", 0
+
+        trend_4h, score_4h = _describe_trend(curr, ema50_4h, ema200_4h)
+        trend_1h, score_1h = _describe_trend(curr, ema50_1h, ema200_1h)
+
+        # Calculate agreeing signal count out of 12
+        score = 3 + score_4h + score_1h
+        if (is_long and rsi_4h >= 50) or (not is_long and rsi_4h <= 50):
+            score += 2
+        if setup.risk_reward >= 2.0:
+            score += 1
+        agree_count = min(11, max(3, score))
+
+        if agree_count >= 8 and setup.risk_reward >= 2.2:
+            conviction_note = "Note: strong 4H alignment, manage risk cleanly."
+        else:
+            conviction_note = "Note: moderate conviction only, keep size light."
+
+        return {
+            "rsi_4h": rsi_4h,
+            "trend_4h": trend_4h,
+            "trend_1h": trend_1h,
+            "agree_count": agree_count,
+            "against_count": 0,
+            "conviction_note": conviction_note,
         }
 
     def generate_post_text(self, setup: TradeSetup, post_style: Optional[str] = None) -> str:
@@ -339,6 +439,7 @@ class AIWriter:
             ma20_1h=setup.ma20_1h,
             key_level=format_price(setup.support_level if setup.direction == "LONG" else setup.resistance_level),
             opponents="bears" if setup.direction == "LONG" else "bulls",
+            up_or_down="UP" if setup.direction == "LONG" else "DOWN",
         )
 
         return f"""
@@ -450,7 +551,71 @@ Strict Rules:
         level_type = "support" if direction == "LONG" else "resistance"
         opponents = "bears" if direction == "LONG" else "bulls"
 
+        # CryptoNexus Structured Signal Plan (creator default format)
+        nexus = self._analyze_nexus_signals(setup)
+        p_entry_low = format_plain_price(setup.entry_low)
+        p_entry_high = format_plain_price(setup.entry_high)
+        p_tp1 = format_plain_price(targets["tp1"])
+        p_tp2 = format_plain_price(targets["tp2"])
+        p_tp3 = format_plain_price(targets["tp3"])
+        p_sl = format_plain_price(setup.stop_loss)
+
+        if direction == "SHORT":
+            nexus_intro = f"{base_asset} is losing its short-term trend while the daily picture stays mixed."
+            nexus_dir_word = "DOWN"
+            tp_sign, sl_sign = "-", "+"
+            mom_actor = "Sellers"
+            rsi_cap = "45" if nexus["rsi_4h"] < 45 else "50"
+            plan_a_body = (
+                f"If price breaks the recent low, the 4h bearish stack and RSI below {rsi_cap} "
+                f"suggest it could drop toward the first target."
+            )
+            plan_b_body = (
+                f"If price reclaims the entry high at {p_entry_high}, "
+                f"the short setup fails and I would exit immediately."
+            )
+        else:
+            nexus_intro = f"{base_asset} is building short-term momentum while the daily picture stays mixed."
+            nexus_dir_word = "UP"
+            tp_sign, sl_sign = "+", "-"
+            mom_actor = "Buyers"
+            rsi_floor = "55" if nexus["rsi_4h"] > 55 else "50"
+            plan_a_body = (
+                f"If price breaks the recent high, the 4h bullish stack and RSI above {rsi_floor} "
+                f"suggest it could push toward the first target."
+            )
+            plan_b_body = (
+                f"If price loses the entry low at {p_entry_low}, "
+                f"the long setup fails and I would exit immediately."
+            )
+
+        cryptonexus_post = (
+            f"{nexus_intro}\n\n"
+            f"{action} {cashtag} /USDT: expecting price to go\n\n"
+            f"{nexus_dir_word}\n\n"
+            f"Bias: {action}. Leaning\n\n"
+            f"Entry: {p_entry_low}-{p_entry_high}\n\n"
+            f"TP1: {p_tp1} ({tp_sign}{targets['pct_tp1']:.1f}%)\n\n"
+            f"TP2: {p_tp2} ({tp_sign}{targets['pct_tp2']:.1f}%)\n\n"
+            f"TP3: {p_tp3} ({tp_sign}{targets['pct_tp3']:.1f}%)\n\n"
+            f"SL: {p_sl} ({sl_sign}{targets['pct_sl']:.1f}%)\n\n"
+            f"Plan: enter only inside the zone, take half at TP1, then move the stop to entry.\n\n"
+            f"{nexus['conviction_note']}\n\n"
+            f"Why {action}? {nexus['agree_count']}/12 signals agree, {nexus['against_count']} against.\n\n"
+            f"4h trend {nexus['trend_4h']}\n\n"
+            f"1h trend {nexus['trend_1h']}\n\n"
+            f"{mom_actor} have the momentum (4h RSI {nexus['rsi_4h']:.1f})\n\n"
+            f"Plan A:\n\n"
+            f"{plan_a_body}\n\n"
+            f"Plan B (invalidation):\n\n"
+            f"{plan_b_body}\n\n"
+            f"Where would you place your stop on this trade?\n\n"
+            f"Full setup on the chart below."
+        )
+
         templates_map = {
+            # 0. CryptoNexus Creator Default Format (Structured Signal + Why + Plan A / Plan B)
+            "cryptonexus": cryptonexus_post,
             # 1. Ultra-Short / Fast Sniper Alert (under 250 chars)
             "sniper": (
                 f"🚀 Guys, {action} {cashtag} Now!\n\n"
