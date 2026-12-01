@@ -185,9 +185,9 @@ def main():
     )
     parser.add_argument(
         "--chart-style",
-        choices=["both", "sada", "mobile", "competitor", "binance", "tradingview", "binance_app"],
+        choices=["cryptonexus", "binance_pro", "vegas", "tradingview", "sada", "mobile", "competitor", "binance", "binance_app", "both"],
         default=None,
-        help="Chart visual style: 'tradingview' (Default Pro dark 4H), 'sada' (Clean), 'mobile' (Mobile App), 'competitor' (With lines), or 'both'.",
+        help="Chart visual style: 'cryptonexus' (Default Binance Pro EMA Ribbon + Multi-RSI + R:R Box 4H), 'tradingview', 'sada', 'mobile', 'competitor', or 'both'.",
     )
     parser.add_argument(
         "--timeframe",

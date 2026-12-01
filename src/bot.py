@@ -27,7 +27,7 @@ class PostingBot:
         self.chart_gen = ChartGenerator(
             output_dir=settings.charts_dir,
             watermark_text=settings.watermark_text,
-            default_style=getattr(settings, "chart_style", "tradingview"),
+            default_style=getattr(settings, "chart_style", "cryptonexus"),
             default_timeframe=getattr(settings, "chart_timeframe", "4h"),
         )
         self.ai_writer = AIWriter(
@@ -234,7 +234,7 @@ class PostingBot:
 
         # 5. Generate Candlestick Chart PNG
         try:
-            chosen_chart_style = chart_style or getattr(self.settings, "chart_style", "tradingview")
+            chosen_chart_style = chart_style or getattr(self.settings, "chart_style", "cryptonexus")
             chosen_tf = chart_timeframe or getattr(self.settings, "chart_timeframe", "4h")
             chart_path = self.chart_gen.generate_chart(
                 setup,

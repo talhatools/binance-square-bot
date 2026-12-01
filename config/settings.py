@@ -92,7 +92,7 @@ class Settings:
         default_factory=lambda: os.getenv("WATERMARK_TEXT", "Talha Sniper").strip()
     )
     chart_style: str = field(
-        default_factory=lambda: os.getenv("CHART_STYLE", "tradingview").strip().lower()
+        default_factory=lambda: os.getenv("CHART_STYLE", "cryptonexus").strip().lower()
     )
     chart_timeframe: str = field(
         default_factory=lambda: os.getenv("CHART_TIMEFRAME", "4h").strip().lower()

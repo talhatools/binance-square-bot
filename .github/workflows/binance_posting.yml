@@ -13,17 +13,18 @@ on:
         type: boolean
         default: false
       chart_style:
-        description: 'Chart Visual Style (tradingview=Pro Dark 4H Chart, sada=Clean Binance Screenshot, mobile=Binance Mobile App, competitor=Competitor With Lines, both=Mix)'
+        description: 'Chart Visual Style (cryptonexus=Binance Pro EMA Ribbon + Multi-RSI + R:R Box 4H, tradingview=Pro Dark 4H, sada=Clean Binance Screenshot, mobile=Binance Mobile App, competitor=Competitor With Lines, both=Mix)'
         required: false
         type: choice
         options:
+          - cryptonexus
           - tradingview
           - sada
           - mobile
           - competitor
           - binance
           - both
-        default: 'tradingview'
+        default: 'cryptonexus'
       coin:
         description: 'Specific coin to post (e.g. BTC, ETH, SOL, XRP). Leave empty for auto-scan.'
         required: false
@@ -88,7 +89,7 @@ jobs:
           BINANCE_SQUARE_OPENAPI_KEY: ${{ secrets.BINANCE_SQUARE_OPENAPI_KEY }}
           DISABLE_CLAUDE_API: "true"
           DRY_RUN: "false"
-          CHART_STYLE: ${{ github.event.inputs.chart_style || vars.CHART_STYLE || 'tradingview' }}
+          CHART_STYLE: ${{ github.event.inputs.chart_style || vars.CHART_STYLE || 'cryptonexus' }}
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || '4h' }}
           WATERMARK_TEXT: ${{ vars.WATERMARK_TEXT || secrets.WATERMARK_TEXT || 'Talha Sniper' }}
           POST_STYLE: ${{ github.event.inputs.post_style || vars.POST_STYLE || 'cryptonexus' }}
@@ -139,7 +140,7 @@ jobs:
         if: always()
         run: |
           echo "## 📢 Binance Square Run Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Chart Visual Style:** \`${{ github.event.inputs.chart_style || 'tradingview' }} (4H)\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Chart Visual Style:** \`${{ github.event.inputs.chart_style || 'cryptonexus' }} (4H)\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Post Copywriting Style:** \`${{ github.event.inputs.post_style || 'cryptonexus' }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f data/latest_post.txt ]; then
