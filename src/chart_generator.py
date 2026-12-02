@@ -209,7 +209,7 @@ class ChartGenerator:
             chosen_style = next(self._style_cycle)
 
         if chosen_style in ("cryptonexus", "binance_pro", "vegas", "nexus", "binance_rsi"):
-            return self._render_binance_pro_ema_rsi(setup, bars_count or 56, filename_prefix, timeframe=chosen_tf)
+            return self._render_binance_pro_ema_rsi(setup, bars_count or 72, filename_prefix, timeframe=chosen_tf)
         elif chosen_style in ("mobile", "binance_mobile", "phone", "portrait"):
             return self._render_binance_mobile(setup, bars_count or 38, filename_prefix, timeframe=chosen_tf)
         elif chosen_style in ("sada", "clean", "binance_clean", "pure", "raw", "desktop", "sada_desktop"):
@@ -1209,17 +1209,18 @@ class ChartGenerator:
     def _render_binance_pro_ema_rsi(
         self,
         setup: TradeSetup,
-        bars_count: int = 56,
+        bars_count: int = 72,
         filename_prefix: Optional[str] = None,
         timeframe: str = "4h",
     ) -> Path:
         """
-        Renders Binance Futures Pro Desktop screenshot (CryptoNexus style):
-        - 4H timeframe active by default
+        Renders the Hybrid Pro 4H Chart (Binance Futures Pro + TradingView Position Tool):
+        - 4H timeframe active by default (72 candles filling ~90% of canvas width)
         - EMA34/EMA89 shaded Vegas ribbon + EMA200 + MA7/MA25/MA99 legend
-        - Clean upper purple & lower gold trendlines
-        - Right-side Risk/Reward (Green/Red) position box with white-bordered price pill
-        - Multi-RSI sub-panel (RSI 6 / 12 / 24)
+        - Clean Support & Resistance dashed levels
+        - TradingView-style Risk/Reward Position Tool anchored at latest candles
+          with colored Target / Price / Stop rounded axis pills
+        - Multi-RSI sub-panel (RSI 6 / 12 / 24) with 30-70 shaded zone
         - Volume sub-panel with MA(5) / MA(10)
         - Right indicator selector sidebar (MA, EMA, BOLL, SAR, AVL, SUPER, VOL)
         """
@@ -1266,12 +1267,12 @@ class ChartGenerator:
         vol_ma5 = full_vol_ma5.tail(effective_bars)
         vol_ma10 = full_vol_ma10.tail(effective_bars)
 
-        bg_color = "#1b1f27"
-        up_color = "#0ecb81"
-        down_color = "#f6465d"
+        bg_color = "#181c24"
+        up_color = "#089981"
+        down_color = "#f23645"
         text_color = "#eaecef"
         text_muted = "#848e9c"
-        grid_color = "#262c36"
+        grid_color = "#242934"
 
         mc = mpf.make_marketcolors(
             up=up_color,
@@ -1308,15 +1309,15 @@ class ChartGenerator:
         ]
 
         add_plots = [
-            mpf.make_addplot(ema34, color="#2196f3", width=0.9, panel=0),
-            mpf.make_addplot(ema89, color="#e91e63", width=0.9, panel=0),
-            mpf.make_addplot(ema200, color="#f0b90b", width=1.1, panel=0),
-            mpf.make_addplot(rsi6, color="#f0b90b", width=1.0, panel=1),
-            mpf.make_addplot(rsi12, color="#e040fb", width=1.0, panel=1),
-            mpf.make_addplot(rsi24, color="#7e57c2", width=1.0, panel=1),
-            mpf.make_addplot(df["Volume"], type="bar", color=vol_colors, width=0.6, panel=2),
-            mpf.make_addplot(vol_ma5, color="#f0b90b", width=0.9, panel=2),
-            mpf.make_addplot(vol_ma10, color="#9c27b0", width=0.9, panel=2),
+            mpf.make_addplot(ema34, color="#2196f3", width=1.0, panel=0),
+            mpf.make_addplot(ema89, color="#e91e63", width=1.0, panel=0),
+            mpf.make_addplot(ema200, color="#f0b90b", width=1.2, panel=0),
+            mpf.make_addplot(rsi6, color="#f0b90b", width=1.05, panel=1),
+            mpf.make_addplot(rsi12, color="#e040fb", width=1.05, panel=1),
+            mpf.make_addplot(rsi24, color="#7e57c2", width=1.05, panel=1),
+            mpf.make_addplot(df["Volume"], type="bar", color=vol_colors, width=0.65, panel=2),
+            mpf.make_addplot(vol_ma5, color="#f0b90b", width=0.95, panel=2),
+            mpf.make_addplot(vol_ma10, color="#9c27b0", width=0.95, panel=2),
         ]
 
         curr_p = setup.current_price
@@ -1325,16 +1326,21 @@ class ChartGenerator:
             float(ema34.min()), float(ema34.max()),
             float(ema89.min()), float(ema89.max()),
         ]
-        if setup.target_price and not np.isnan(setup.target_price):
-            all_prices.append(setup.target_price)
-        if setup.stop_loss and not np.isnan(setup.stop_loss):
-            all_prices.append(setup.stop_loss)
+        if setup.direction in ("LONG", "SHORT"):
+            if setup.target_price and not np.isnan(setup.target_price):
+                all_prices.append(setup.target_price)
+            if setup.stop_loss and not np.isnan(setup.stop_loss):
+                all_prices.append(setup.stop_loss)
+        if setup.support_level > 0:
+            all_prices.append(setup.support_level)
+        if setup.resistance_level > 0:
+            all_prices.append(setup.resistance_level)
 
         min_p = min(all_prices)
         max_p = max(all_prices)
         p_range = max_p - min_p if max_p > min_p else max_p * 0.1
         y_min = min_p - (p_range * 0.08)
-        y_max = max_p + (p_range * 0.10)
+        y_max = max_p + (p_range * 0.16)
 
         fig, axlist = mpf.plot(
             df,
@@ -1344,7 +1350,7 @@ class ChartGenerator:
             addplot=add_plots,
             ylim=(y_min, y_max),
             returnfig=True,
-            figsize=(12.8, 6.2),
+            figsize=(12.8, 6.4),
             panel_ratios=(4.0, 1.0, 1.0),
             tight_layout=False,
             ylabel="",
@@ -1359,7 +1365,7 @@ class ChartGenerator:
             if ax not in (main_ax, rsi_ax, vol_ax):
                 ax.set_visible(False)
 
-        # Clean stacked geometry matching screenshot
+        # Tight stacked geometry with zero wasted blank margins
         chart_left = 0.015
         chart_width = 0.855
         chart_bottom = 0.052
@@ -1386,22 +1392,24 @@ class ChartGenerator:
             ax.yaxis.set_label_position("right")
 
         n_bars = len(df)
-        extra_bars = 17
+        extra_bars = 8
         main_ax.set_xlim(-0.5, n_bars + extra_bars)
         rsi_ax.set_xlim(-0.5, n_bars + extra_bars)
         vol_ax.set_xlim(-0.5, n_bars + extra_bars)
 
         # Price & Volume formatters
-        main_ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: fmt_price(x, use_comma=True)))
-        vol_ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: fmt_compact_vol(x, use_comma=True)))
+        main_ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: fmt_price(x, use_comma=False)))
+        vol_ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: fmt_compact_vol(x, use_comma=False)))
 
-        # Multi-RSI axis formatting (80 / 30 ticks)
-        rsi_ax.set_ylim(10, 95)
-        rsi_ax.set_yticks([30, 80])
-        rsi_ax.axhline(70, color="#848e9c", linestyle=":", linewidth=0.6, alpha=0.4)
-        rsi_ax.axhline(30, color="#848e9c", linestyle=":", linewidth=0.6, alpha=0.4)
+        # Multi-RSI axis formatting (30 / 70 TradingView subtle zone)
+        rsi_ax.set_ylim(5, 102)
+        rsi_ax.set_yticks([30, 70])
+        rsi_ax.axhline(70, color="#f23645", linestyle="--", linewidth=0.8, alpha=0.45)
+        rsi_ax.axhline(50, color="#787b86", linestyle=":", linewidth=0.7, alpha=0.35)
+        rsi_ax.axhline(30, color="#089981", linestyle="--", linewidth=0.8, alpha=0.45)
+        rsi_ax.axhspan(30, 70, color="#9353d3", alpha=0.06, zorder=0)
 
-        # Hide x-tick labels on main/rsi and render clean timeline on bottom
+        # Clean bottom date timeline (leaving bottom-right corner clear for Binance's watermark)
         plt.setp(main_ax.get_xticklabels(), visible=False)
         plt.setp(rsi_ax.get_xticklabels(), visible=False)
         plt.setp(vol_ax.get_xticklabels(), visible=False)
@@ -1409,17 +1417,34 @@ class ChartGenerator:
         timeline_top = lines.Line2D([chart_left, chart_left + chart_width], [0.050, 0.050], transform=fig.transFigure, color=grid_color, linewidth=0.9)
         fig.lines.append(timeline_top)
         if n_bars >= 2:
-            first_dt = df.index[0].strftime("%Y-%m-%d %H:%M")
-            mid_dt = df.index[n_bars // 2].strftime("%Y-%m-%d %H:%M")
-            fig.text(0.24, 0.026, first_dt, color=text_muted, fontsize=8.0, ha="center", va="center")
-            fig.text(0.56, 0.026, mid_dt, color=text_muted, fontsize=8.0, ha="center", va="center")
+            first_dt = df.index[0].strftime("%m-%d %H:%M")
+            mid_dt = df.index[n_bars // 2].strftime("%m-%d %H:%M")
+            last_dt = df.index[-1].strftime("%m-%d %H:%M")
+            fig.text(0.16, 0.026, first_dt, color=text_muted, fontsize=8.0, ha="center", va="center")
+            fig.text(0.46, 0.026, mid_dt, color=text_muted, fontsize=8.0, ha="center", va="center")
+            fig.text(0.76, 0.026, last_dt, color=text_muted, fontsize=8.0, ha="center", va="center")
 
         # Shaded EMA34-EMA89 Vegas Ribbon Band
         x_idx = np.arange(n_bars)
         main_ax.fill_between(x_idx, ema34.values, ema89.values, color="#29b6f6", alpha=0.16, zorder=1)
 
-        # Subtle BINANCE center watermark
-        draw_binance_watermark(main_ax)
+        # Subtle TradingView-style centered watermark (COINUSDT · 4H + BRAND)
+        base_sym = setup.coin.replace("USDT", "")
+        main_ax.text(
+            0.46, 0.54, f"{base_sym}USDT · {active_tf.upper()}",
+            transform=main_ax.transAxes,
+            fontsize=38, fontweight="bold",
+            color="#ffffff", alpha=0.036,
+            ha="center", va="center", zorder=0,
+        )
+        if self.watermark_text:
+            main_ax.text(
+                0.46, 0.39, f"{self.watermark_text.upper()}",
+                transform=main_ax.transAxes,
+                fontsize=22, fontweight="bold",
+                color="#ffffff", alpha=0.044,
+                ha="center", va="center", zorder=0,
+            )
 
         # 2-Line MA & EMA Legend inside top-left of main panel
         l_ma7 = ma7.iloc[-1] if not np.isnan(ma7.iloc[-1]) else curr_p
@@ -1429,87 +1454,111 @@ class ChartGenerator:
         l_ema89 = ema89.iloc[-1] if not np.isnan(ema89.iloc[-1]) else curr_p
         l_ema200 = ema200.iloc[-1] if not np.isnan(ema200.iloc[-1]) else curr_p
 
-        main_ax.text(0.010, 0.978, f"MA(7): {fmt_price(l_ma7, use_comma=True)}", transform=main_ax.transAxes, color="#f0b90b", fontsize=7.5, fontweight="bold", va="top")
-        main_ax.text(0.140, 0.978, f"MA(25): {fmt_price(l_ma25, use_comma=True)}", transform=main_ax.transAxes, color="#e040fb", fontsize=7.5, fontweight="bold", va="top")
-        main_ax.text(0.275, 0.978, f"MA(99): {fmt_price(l_ma99, use_comma=True)}", transform=main_ax.transAxes, color="#9c27b0", fontsize=7.5, fontweight="bold", va="top")
+        main_ax.text(0.010, 0.978, f"MA(7): {fmt_price(l_ma7)}", transform=main_ax.transAxes, color="#f0b90b", fontsize=7.5, fontweight="bold", va="top", zorder=11)
+        main_ax.text(0.145, 0.978, f"MA(25): {fmt_price(l_ma25)}", transform=main_ax.transAxes, color="#e040fb", fontsize=7.5, fontweight="bold", va="top", zorder=11)
+        main_ax.text(0.285, 0.978, f"MA(99): {fmt_price(l_ma99)}", transform=main_ax.transAxes, color="#9c27b0", fontsize=7.5, fontweight="bold", va="top", zorder=11)
 
-        main_ax.text(0.010, 0.930, f"EMA34: {fmt_price(l_ema34, use_comma=True)}", transform=main_ax.transAxes, color="#2196f3", fontsize=7.5, fontweight="bold", va="top")
-        main_ax.text(0.140, 0.930, f"EMA89: {fmt_price(l_ema89, use_comma=True)}", transform=main_ax.transAxes, color="#e91e63", fontsize=7.5, fontweight="bold", va="top")
-        main_ax.text(0.275, 0.930, f"EMA200: {fmt_price(l_ema200, use_comma=True)}", transform=main_ax.transAxes, color="#ff9800", fontsize=7.5, fontweight="bold", va="top")
+        main_ax.text(0.010, 0.930, f"EMA34: {fmt_price(l_ema34)}", transform=main_ax.transAxes, color="#2196f3", fontsize=7.5, fontweight="bold", va="top", zorder=11)
+        main_ax.text(0.145, 0.930, f"EMA89: {fmt_price(l_ema89)}", transform=main_ax.transAxes, color="#e91e63", fontsize=7.5, fontweight="bold", va="top", zorder=11)
+        main_ax.text(0.285, 0.930, f"EMA200: {fmt_price(l_ema200)}", transform=main_ax.transAxes, color="#ff9800", fontsize=7.5, fontweight="bold", va="top", zorder=11)
 
-        # High & Low Swing Price Ticks
+        # Clean Support & Resistance Levels (from TradingView style)
+        if setup.support_level > 0:
+            main_ax.axhline(setup.support_level, color="#089981", linestyle="--", linewidth=0.95, alpha=0.50)
+            main_ax.text(
+                0.010, setup.support_level, f"Support {fmt_price(setup.support_level)}",
+                transform=main_ax.get_yaxis_transform(),
+                color="#089981", fontsize=7.5, va="bottom",
+            )
+        if setup.resistance_level > 0:
+            main_ax.axhline(setup.resistance_level, color="#f23645", linestyle="--", linewidth=0.95, alpha=0.50)
+            main_ax.text(
+                0.010, setup.resistance_level, f"Resistance {fmt_price(setup.resistance_level)}",
+                transform=main_ax.get_yaxis_transform(),
+                color="#f23645", fontsize=7.5, va="bottom",
+            )
+
+        # High & Low Swing Price Ticks (skip if inside Position Tool overlap zone)
         high_idx = int(df["High"].values.argmax())
         high_val = float(df["High"].iloc[high_idx])
         low_idx = int(df["Low"].values.argmin())
         low_val = float(df["Low"].iloc[low_idx])
 
-        main_ax.text(high_idx, high_val, f" {fmt_price(high_val, use_comma=True)}", color=text_color, fontsize=8.0, fontweight="bold", va="bottom", ha="center")
-        main_ax.text(low_idx, low_val, f" {fmt_price(low_val, use_comma=True)}", color=text_color, fontsize=8.0, fontweight="bold", va="top", ha="center")
+        if not (setup.direction in ("LONG", "SHORT") and high_idx >= n_bars - 7):
+            main_ax.text(high_idx, high_val, f" {fmt_price(high_val)}", color=text_color, fontsize=7.8, fontweight="bold", va="bottom", ha="center")
+        if not (setup.direction in ("LONG", "SHORT") and low_idx >= n_bars - 7):
+            main_ax.text(low_idx, low_val, f" {fmt_price(low_val)}", color=text_color, fontsize=7.8, fontweight="bold", va="top", ha="center")
 
-        # Clean Converging / Structural Trendlines (Top Purple + Bottom Orange/Gold)
-        if n_bars >= 14:
-            split_idx = max(4, n_bars // 2)
-            # Bottom orange support trendline
-            low_start_idx = int(df["Low"].iloc[:split_idx + 4].values.argmin())
-            low_start_y = float(df["Low"].iloc[low_start_idx])
-            low_end_rel = int(df["Low"].iloc[-min(10, n_bars // 3):].values.argmin())
-            low_end_idx = n_bars - min(10, n_bars // 3) + low_end_rel
-            low_end_y = float(df["Low"].iloc[low_end_idx])
-            if low_end_idx > low_start_idx:
-                slope_low = (low_end_y - low_start_y) / (low_end_idx - low_start_idx)
-                proj_low_x = n_bars - 1
-                proj_low_y = np.clip(low_start_y + slope_low * (proj_low_x - low_start_idx), y_min, y_max)
-                main_ax.plot([low_start_idx, proj_low_x], [low_start_y, proj_low_y], color="#f0b90b", linewidth=1.35, alpha=0.92, zorder=5)
-
-            # Top purple resistance trendline
-            high_start_idx = int(df["High"].iloc[:split_idx + 4].values.argmax())
-            high_start_y = float(df["High"].iloc[high_start_idx])
-            high_end_rel = int(df["High"].iloc[-min(10, n_bars // 3):].values.argmax())
-            high_end_idx = n_bars - min(10, n_bars // 3) + high_end_rel
-            high_end_y = float(df["High"].iloc[high_end_idx])
-            if high_end_idx > high_start_idx:
-                slope_high = (high_end_y - high_start_y) / (high_end_idx - high_start_idx)
-                proj_high_x = n_bars - 1
-                proj_high_y = np.clip(high_start_y + slope_high * (proj_high_x - high_start_idx), y_min, y_max)
-                main_ax.plot([high_start_idx, proj_high_x], [high_start_y, proj_high_y], color="#7e57c2", linewidth=1.35, alpha=0.92, zorder=5)
-
-        # Right-Side Risk/Reward Position Box (exact visual match to screenshot!)
+        # Official TradingView Position Tool anchored at the latest candles!
         if setup.direction in ("LONG", "SHORT"):
-            box_start = n_bars + 1.5
-            box_end = n_bars + 13.5
+            box_start = max(0, n_bars - 5)
+            box_end = n_bars + 6.5
+            x_coords = np.array([box_start, box_end])
+
             tp_p = setup.target_price
             sl_p = setup.stop_loss
 
             if setup.direction == "LONG":
-                # Green TP box above entry, Red SL box below entry
-                tp_rect = patches.Rectangle(
-                    (box_start, curr_p), box_end - box_start, max(0.0, tp_p - curr_p),
-                    facecolor="#0ecb81", alpha=0.22, edgecolor="none", zorder=2
-                )
-                sl_rect = patches.Rectangle(
-                    (box_start, sl_p), box_end - box_start, max(0.0, curr_p - sl_p),
-                    facecolor="#f6465d", alpha=0.20, edgecolor="none", zorder=2
-                )
+                tp_pct = ((tp_p - curr_p) / curr_p) * 100 if curr_p else 0
+                sl_pct = ((curr_p - sl_p) / curr_p) * 100 if curr_p else 0
             else:
-                # Red SL box above entry, Green TP box below entry (matching ETHUSDT SHORT screenshot!)
-                sl_rect = patches.Rectangle(
-                    (box_start, curr_p), box_end - box_start, max(0.0, sl_p - curr_p),
-                    facecolor="#f6465d", alpha=0.20, edgecolor="none", zorder=2
-                )
-                tp_rect = patches.Rectangle(
-                    (box_start, tp_p), box_end - box_start, max(0.0, curr_p - tp_p),
-                    facecolor="#0ecb81", alpha=0.22, edgecolor="none", zorder=2
-                )
-            main_ax.add_patch(tp_rect)
-            main_ax.add_patch(sl_rect)
+                tp_pct = ((curr_p - tp_p) / curr_p) * 100 if curr_p else 0
+                sl_pct = ((sl_p - curr_p) / curr_p) * 100 if curr_p else 0
 
-        # Dashed white current price line + crisp white-bordered price pill
-        main_ax.axhline(curr_p, color="#9ba3b0", linestyle="--", linewidth=0.9, alpha=0.85, zorder=4)
+            main_ax.fill_between(x_coords, curr_p, tp_p, color="#089981", alpha=0.22, zorder=2)
+            main_ax.fill_between(x_coords, curr_p, sl_p, color="#f23645", alpha=0.20, zorder=2)
+
+            main_ax.hlines(tp_p, box_start, box_end, colors="#089981", linestyles="-", linewidths=1.5, zorder=4)
+            main_ax.hlines(curr_p, box_start, box_end, colors="#ffffff", linestyles="--", linewidths=1.1, zorder=4)
+            main_ax.hlines(sl_p, box_start, box_end, colors="#f23645", linestyles="-", linewidths=1.5, zorder=4)
+
+            # Circular anchor point on entry bar
+            main_ax.scatter([box_start], [curr_p], color="#ffffff", s=32, zorder=8, edgecolors=bg_color, linewidths=1.0)
+
+            mid_x = (box_start + box_end) / 2
+            main_ax.text(
+                mid_x, curr_p, f"  Risk/Reward: {setup.risk_reward:.1f}  ",
+                color="#ffffff", fontsize=7.5, fontweight="bold", ha="center", va="center",
+                bbox=dict(boxstyle="round,pad=0.22", fc="#1e222d", ec="#363c4e", lw=0.9),
+                zorder=7,
+            )
+
+            tp_sign = "+" if setup.direction == "LONG" else "-"
+            sl_sign = "-" if setup.direction == "LONG" else "+"
+            main_ax.text(
+                box_start + 0.3, tp_p, f" Target: {fmt_price(tp_p)} ({tp_sign}{tp_pct:.1f}%)",
+                color="#089981", fontsize=7.5, fontweight="bold", va="bottom" if setup.direction == "LONG" else "top",
+                zorder=7,
+            )
+            main_ax.text(
+                box_start + 0.3, sl_p, f" Stop: {fmt_price(sl_p)} ({sl_sign}{sl_pct:.1f}%)",
+                color="#f23645", fontsize=7.5, fontweight="bold", va="top" if setup.direction == "LONG" else "bottom",
+                zorder=7,
+            )
+
+            # Right Y-axis colored rounded pills (TP green, Current white, SL red)
+            main_ax.text(
+                1.002, tp_p, f" {fmt_price(tp_p)} ",
+                transform=main_ax.get_yaxis_transform(),
+                color="#ffffff", fontsize=8.0, fontweight="bold", va="center", ha="left",
+                bbox=dict(boxstyle="round,pad=0.22", fc="#089981", ec="none"),
+                zorder=9,
+            )
+            main_ax.text(
+                1.002, sl_p, f" {fmt_price(sl_p)} ",
+                transform=main_ax.get_yaxis_transform(),
+                color="#ffffff", fontsize=8.0, fontweight="bold", va="center", ha="left",
+                bbox=dict(boxstyle="round,pad=0.22", fc="#f23645", ec="none"),
+                zorder=9,
+            )
+
+        # Dashed white current price line + crisp white price pill
+        main_ax.axhline(curr_p, color="#9ba3b0", linestyle="--", linewidth=0.85, alpha=0.75, zorder=4)
         main_ax.text(
-            1.002, curr_p, f" {fmt_price(curr_p, use_comma=True)} ",
+            1.002, curr_p, f" {fmt_price(curr_p)} ",
             transform=main_ax.get_yaxis_transform(),
-            color="#ffffff", fontsize=8.0, fontweight="bold", va="center", ha="left",
-            bbox=dict(boxstyle="round,pad=0.22", fc="#202630", ec="#eaecef", lw=0.9),
+            color="#131722", fontsize=8.0, fontweight="bold", va="center", ha="left",
+            bbox=dict(boxstyle="round,pad=0.22", fc="#eaecef", ec="none"),
             zorder=10,
         )
 
@@ -1529,8 +1578,7 @@ class ChartGenerator:
         vol_ax.text(0.130, 1.03, f"MA(5): {fmt_compact_vol(v_ma5, use_comma=False)}", transform=vol_ax.transAxes, color="#f0b90b", fontsize=7.5, fontweight="bold", va="bottom")
         vol_ax.text(0.255, 1.03, f"MA(10): {fmt_compact_vol(v_ma10, use_comma=False)}", transform=vol_ax.transAxes, color="#9c27b0", fontsize=7.5, fontweight="bold", va="bottom")
 
-        # Top Binance Futures Header
-        base_sym = setup.coin.replace("USDT", "")
+        # Top Binance Futures Header + TradingView Setup Badge
         last_row = df.iloc[-1]
         prev_close = df.iloc[-2]["Close"] if len(df) > 1 else last_row["Close"]
         chg = ((last_row["Close"] - prev_close) / prev_close) * 100 if prev_close else 0
@@ -1543,31 +1591,39 @@ class ChartGenerator:
 
         fig.text(0.036, 0.944, f"{base_sym}USDT", fontsize=13, color="#ffffff", fontweight="bold")
         fig.text(0.125, 0.946, " Perp ", fontsize=7.5, color=text_muted, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="#2b313a", ec="none"))
-        fig.text(0.180, 0.945, fmt_price(curr_p, use_comma=True), fontsize=13.5, color=price_color, fontweight="bold")
-        fig.text(0.180, 0.916, f"${fmt_price(curr_p, use_comma=True)}  {chg_sign}{chg:.2f}%", fontsize=8.5, color=price_color, fontweight="bold")
+        fig.text(0.175, 0.945, fmt_price(curr_p), fontsize=13.5, color=price_color, fontweight="bold")
+        fig.text(0.175, 0.916, f"${fmt_price(curr_p)}  {chg_sign}{chg:.2f}%", fontsize=8.5, color=price_color, fontweight="bold")
 
         h_24h = float(df["High"].max())
         l_24h = float(df["Low"].min())
         tot_vol = float(df["Volume"].sum())
         tot_q_vol = tot_vol * curr_p
 
-        fig.text(0.310, 0.944, "Mark Price", fontsize=7.5, color=text_muted)
-        fig.text(0.310, 0.918, fmt_price(curr_p, use_comma=True), fontsize=8.0, color=text_color, fontweight="bold")
-        fig.text(0.390, 0.944, "24h High", fontsize=7.5, color=text_muted)
-        fig.text(0.390, 0.918, fmt_price(h_24h, use_comma=True), fontsize=8.0, color=text_color, fontweight="bold")
-        fig.text(0.465, 0.944, "24h Low", fontsize=7.5, color=text_muted)
-        fig.text(0.465, 0.918, fmt_price(l_24h, use_comma=True), fontsize=8.0, color=text_color, fontweight="bold")
-        fig.text(0.540, 0.944, f"24h Vol({base_sym})", fontsize=7.5, color=text_muted)
-        fig.text(0.540, 0.918, fmt_compact_vol(tot_vol, use_comma=False), fontsize=8.0, color=text_color, fontweight="bold")
-        fig.text(0.635, 0.944, "24h Vol(USDT)", fontsize=7.5, color=text_muted)
-        fig.text(0.635, 0.918, fmt_compact_vol(tot_q_vol, use_comma=False), fontsize=8.0, color=text_color, fontweight="bold")
+        fig.text(0.305, 0.944, "Mark Price", fontsize=7.5, color=text_muted)
+        fig.text(0.305, 0.918, fmt_price(curr_p), fontsize=8.0, color=text_color, fontweight="bold")
+        fig.text(0.385, 0.944, "24h High", fontsize=7.5, color=text_muted)
+        fig.text(0.385, 0.918, fmt_price(h_24h), fontsize=8.0, color=text_color, fontweight="bold")
+        fig.text(0.460, 0.944, "24h Low", fontsize=7.5, color=text_muted)
+        fig.text(0.460, 0.918, fmt_price(l_24h), fontsize=8.0, color=text_color, fontweight="bold")
+        fig.text(0.535, 0.944, f"24h Vol({base_sym})", fontsize=7.5, color=text_muted)
+        fig.text(0.535, 0.918, fmt_compact_vol(tot_vol, use_comma=False), fontsize=8.0, color=text_color, fontweight="bold")
+        fig.text(0.630, 0.944, "24h Vol(USDT)", fontsize=7.5, color=text_muted)
+        fig.text(0.630, 0.918, fmt_compact_vol(tot_q_vol, use_comma=False), fontsize=8.0, color=text_color, fontweight="bold")
 
-        # Close icon X
-        x_c, y_c, d = 0.965, 0.946, 0.005
-        fig.lines.extend([
-            lines.Line2D([x_c - d, x_c + d], [y_c - d, y_c + d], transform=fig.transFigure, color=text_muted, linewidth=1.4),
-            lines.Line2D([x_c - d, x_c + d], [y_c + d, y_c - d], transform=fig.transFigure, color=text_muted, linewidth=1.4),
-        ])
+        # Setup Direction Pill & Brand Badge cleanly placed at top right
+        if setup.direction in ("LONG", "SHORT"):
+            dir_color = up_color if setup.direction == "LONG" else down_color
+            fig.text(
+                0.760, 0.935, f"● {setup.direction} SETUP",
+                fontsize=9.0, fontweight="bold", color=dir_color,
+                bbox=dict(boxstyle="round,pad=0.25", fc=f"{dir_color}22", ec=dir_color, lw=0.8),
+            )
+        if self.watermark_text:
+            fig.text(
+                0.985, 0.935, f"{self.watermark_text.upper()}",
+                fontsize=9.0, fontweight="bold", color="#f0b90b", ha="right",
+                bbox=dict(boxstyle="round,pad=0.28", fc="#1e222d", ec="#f0b90b50", lw=0.9),
+            )
 
         # Timeframe Bar (4h highlighted active!)
         tf_tabs = ["Time", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "More v"]
@@ -1579,7 +1635,7 @@ class ChartGenerator:
 
         fig.text(0.865, 0.865, "[ ]", fontsize=8.5, color=text_muted)
         # Small vector edit/draw icon at top-right of timeframe bar
-        ed_x, ed_y = 0.960, 0.870
+        ed_x, ed_y = 0.968, 0.870
         fig.patches.append(patches.Rectangle((ed_x - 0.006, ed_y - 0.007), 0.012, 0.014, transform=fig.transFigure, fill=False, edgecolor=text_muted, linewidth=1.0))
         fig.lines.append(lines.Line2D([ed_x - 0.002, ed_x + 0.007], [ed_y - 0.002, ed_y + 0.009], transform=fig.transFigure, color=text_muted, linewidth=1.2))
 
@@ -1598,23 +1654,11 @@ class ChartGenerator:
         for label, sy, is_sel in side_items:
             fig.text(sb_x, sy, label, fontsize=8.0, color="#ffffff" if is_sel else text_muted, fontweight="bold" if is_sel else "normal", ha="center")
 
-        # Subtle branded handle at bottom right with vector Binance-style diamond (no missing glyphs)
-        if self.watermark_text:
-            handle_str = f"@{self.watermark_text}"
-            fig.text(0.985, 0.024, handle_str, fontsize=8.5, color=text_muted, fontweight="bold", ha="right", va="center")
-            d_x = max(0.85, 0.985 - len(handle_str) * 0.0052 - 0.009)
-            d_y = 0.024
-            diamond = patches.Polygon(
-                [[d_x, d_y + 0.010], [d_x + 0.0055, d_y], [d_x, d_y - 0.010], [d_x - 0.0055, d_y]],
-                transform=fig.transFigure, facecolor=text_muted, edgecolor="none"
-            )
-            fig.patches.append(diamond)
-
         timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         prefix = filename_prefix or setup.coin
         output_file = self.output_dir / f"{prefix}_cryptonexus_{active_tf}_{timestamp_str}.png"
 
         fig.savefig(output_file, dpi=160, facecolor=bg_color, edgecolor="none")
         plt.close(fig)
-        logger.info(f"Generated Binance Pro EMA/RSI chart ({active_tf}): {output_file}")
+        logger.info(f"Generated Hybrid Pro EMA/RSI 4H chart ({active_tf}): {output_file}")
         return output_file
