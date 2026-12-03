@@ -90,7 +90,7 @@ jobs:
           DISABLE_CLAUDE_API: "true"
           DRY_RUN: "false"
           CHART_STYLE: ${{ github.event.inputs.chart_style || vars.CHART_STYLE || 'cryptonexus' }}
-          CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || '4h' }}
+          CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ vars.WATERMARK_TEXT || secrets.WATERMARK_TEXT || 'Talha Sniper' }}
           POST_STYLE: ${{ github.event.inputs.post_style || vars.POST_STYLE || 'cryptonexus' }}
           MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || vars.MIN_24H_QUOTE_VOLUME || '25000000' }}
@@ -140,7 +140,7 @@ jobs:
         if: always()
         run: |
           echo "## 📢 Binance Square Run Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Chart Visual Style:** \`${{ github.event.inputs.chart_style || 'cryptonexus' }} (4H)\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Chart Visual Style:** \`${{ github.event.inputs.chart_style || 'cryptonexus' }} (auto 1H/4H)\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Post Copywriting Style:** \`${{ github.event.inputs.post_style || 'cryptonexus' }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f data/latest_post.txt ]; then

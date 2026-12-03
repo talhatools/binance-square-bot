@@ -43,11 +43,16 @@ def test_chart_generation_both_styles():
         assert "4h" in Path(tv_4h_path).name.lower()
         assert Path(tv_4h_path).stat().st_size > 1000
 
-        # 6. Test CryptoNexus Pro EMA Ribbon + Multi-RSI + R:R Box 4H default style
+        # 6. Test CryptoNexus Pro EMA Ribbon + Multi-RSI + R:R Box 4H & auto timeframe
         nexus_path = chart_gen.generate_chart(setup, bars_count=40, style="cryptonexus", timeframe="4h")
         assert Path(nexus_path).exists()
         assert "cryptonexus_4h" in Path(nexus_path).name.lower()
         assert Path(nexus_path).stat().st_size > 1000
+
+        auto_path = chart_gen.generate_chart(setup, bars_count=40, style="cryptonexus", timeframe="auto")
+        assert Path(auto_path).exists()
+        assert any(tf in Path(auto_path).name.lower() for tf in ("cryptonexus_1h", "cryptonexus_4h"))
+        assert Path(auto_path).stat().st_size > 1000
 
         # 7. Test alternating default style
         alt_path = chart_gen.generate_chart(setup, bars_count=40)

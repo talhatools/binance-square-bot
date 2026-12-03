@@ -191,9 +191,9 @@ def main():
     )
     parser.add_argument(
         "--timeframe",
-        choices=["4h", "1h"],
+        choices=["auto", "4h", "1h"],
         default=None,
-        help="Chart candlestick timeframe: '4h' (Default) or '1h'.",
+        help="Chart candlestick timeframe: 'auto' (Default smart 1H/4H selection), '4h', or '1h'.",
     )
     parser.add_argument(
         "--coin",

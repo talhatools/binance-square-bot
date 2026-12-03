@@ -95,7 +95,7 @@ class Settings:
         default_factory=lambda: os.getenv("CHART_STYLE", "cryptonexus").strip().lower()
     )
     chart_timeframe: str = field(
-        default_factory=lambda: os.getenv("CHART_TIMEFRAME", "4h").strip().lower()
+        default_factory=lambda: os.getenv("CHART_TIMEFRAME", "auto").strip().lower()
     )
     post_style: str = field(
         default_factory=lambda: os.getenv("POST_STYLE", "cryptonexus").strip().lower()
