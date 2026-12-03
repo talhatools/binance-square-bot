@@ -1473,9 +1473,6 @@ class ChartGenerator:
         x_idx = np.arange(n_bars)
         main_ax.fill_between(x_idx, ema34.values, ema89.values, color="#29b6f6", alpha=0.16, zorder=1)
 
-        # Center BINANCE Watermark ONLY (no coin name, no handle text)
-        draw_binance_watermark(main_ax, bg_color=bg_color)
-
         # 2-Line MA & EMA Legend inside top-left of main panel (clean headroom above lines)
         l_ma7 = ma7.iloc[-1] if not np.isnan(ma7.iloc[-1]) else curr_p
         l_ma25 = ma25.iloc[-1] if not np.isnan(ma25.iloc[-1]) else curr_p
