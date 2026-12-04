@@ -248,12 +248,16 @@ class ChartGenerator:
         """
         chosen_style = (style or self.default_style).lower()
         raw_tf = (timeframe or getattr(self, "default_timeframe", "auto")).lower()
-        chosen_tf = self._choose_best_timeframe(setup, bars_count or 72) if raw_tf in ("auto", "smart", "adaptive") else raw_tf
 
         if chosen_style in ("both", "alternate", "auto", "mix"):
             chosen_style = next(self._style_cycle)
 
-        if chosen_style in ("cryptonexus", "binance_pro", "vegas", "nexus", "binance_rsi"):
+        eval_bars = bars_count or (38 if chosen_style in ("cryptonexus", "nexus", "tv_binance", "binance_pro") else 72)
+        chosen_tf = self._choose_best_timeframe(setup, eval_bars) if raw_tf in ("auto", "smart", "adaptive") else raw_tf
+
+        if chosen_style in ("cryptonexus", "nexus", "tv_binance", "binance_pro"):
+            return self._render_tv_binance_clean(setup, bars_count or 38, filename_prefix, timeframe=chosen_tf)
+        elif chosen_style in ("vegas", "binance_rsi"):
             return self._render_binance_pro_ema_rsi(setup, bars_count or 72, filename_prefix, timeframe=chosen_tf)
         elif chosen_style in ("mobile", "binance_mobile", "phone", "portrait"):
             return self._render_binance_mobile(setup, bars_count or 38, filename_prefix, timeframe=chosen_tf)
@@ -1614,4 +1618,309 @@ class ChartGenerator:
         fig.savefig(output_file, dpi=160, facecolor=bg_color, edgecolor="none")
         plt.close(fig)
         logger.info(f"Generated Clean Pro EMA/RSI ({active_tf}) chart: {output_file}")
+        return output_file
+
+    def _render_tv_binance_clean(
+        self,
+        setup: TradeSetup,
+        bars_count: int = 38,
+        filename_prefix: Optional[str] = None,
+        timeframe: str = "4h",
+    ) -> Path:
+        """
+        Renders an authentic 1:1 Square TradingView-in-Binance chart:
+        - Pure clean candlesticks (38 chunky candles, ZERO cluttered MA/EMA/RSI/Vol)
+        - Adaptive active timeframe highlighted ('1h' or '4h')
+        - Pair & live 24h change header ('COINUSDT · Binance')
+        - Official TradingView Long/Short Position Tool anchored on latest candles
+        - TradingView Measure/Projection Arrow Box showing exact direction & % move
+        - Crisp colored Y-axis price pills (SL Red, Entry/Current, TP Green)
+        - Bottom-left circular TV mark & clean bottom timestamps
+        """
+        is_4h = (timeframe.lower() == "4h")
+        if is_4h and setup.df_4h is not None and not setup.df_4h.empty:
+            full_df = setup.df_4h.copy()
+            active_tf = "4h"
+        else:
+            full_df = setup.df_1h.copy()
+            active_tf = "1h"
+
+        full_df.rename(
+            columns={"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"},
+            inplace=True,
+        )
+
+        effective_bars = min(bars_count, len(full_df))
+        df = full_df.tail(effective_bars).copy()
+
+        bg_color = "#131722"
+        grid_color = "#1e222d"
+        up_color = "#089981"
+        down_color = "#f23645"
+        text_color = "#eaecef"
+        text_muted = "#787b86"
+
+        mc = mpf.make_marketcolors(
+            up=up_color,
+            down=down_color,
+            edge={"up": up_color, "down": down_color},
+            wick={"up": up_color, "down": down_color},
+        )
+
+        custom_style = mpf.make_mpf_style(
+            base_mpf_style="nightclouds",
+            marketcolors=mc,
+            facecolor=bg_color,
+            edgecolor=bg_color,
+            figcolor=bg_color,
+            gridcolor=grid_color,
+            gridstyle="-",
+            gridaxis="both",
+            rc={
+                "font.family": "sans-serif",
+                "font.sans-serif": ["Segoe UI", "Arial", "sans-serif"],
+                "font.size": 9.5,
+                "text.color": text_color,
+                "axes.labelcolor": text_muted,
+                "axes.edgecolor": grid_color,
+                "xtick.color": text_muted,
+                "ytick.color": text_muted,
+                "grid.alpha": 0.55,
+            },
+        )
+
+        curr_p = setup.current_price
+        all_prices = [df["Low"].min(), df["High"].max(), curr_p]
+        if setup.direction in ("LONG", "SHORT"):
+            if setup.target_price and not np.isnan(setup.target_price):
+                all_prices.append(setup.target_price)
+            if setup.stop_loss and not np.isnan(setup.stop_loss):
+                all_prices.append(setup.stop_loss)
+
+        min_p = min(all_prices)
+        max_p = max(all_prices)
+        p_range = max_p - min_p if max_p > min_p else max_p * 0.1
+        y_min = min_p - (p_range * 0.12)
+        y_max = max_p + (p_range * 0.24)  # Extra top space for pair title & measure badge
+
+        fig, axlist = mpf.plot(
+            df,
+            type="candle",
+            style=custom_style,
+            volume=False,
+            ylim=(y_min, y_max),
+            update_width_config=dict(candle_linewidth=1.3, candle_width=0.62),
+            returnfig=True,
+            figsize=(7.6, 7.6),
+            tight_layout=False,
+            ylabel="",
+        )
+
+        main_ax = axlist[0]
+        for ax in axlist[1:]:
+            ax.set_visible(False)
+
+        # Clean 1:1 mobile-first layout
+        chart_left = 0.015
+        chart_bottom = 0.075
+        chart_width = 0.855
+        chart_height = 0.840
+        main_ax.set_position([chart_left, chart_bottom, chart_width, chart_height])
+
+        main_ax.spines["top"].set_visible(False)
+        main_ax.spines["left"].set_visible(False)
+        main_ax.spines["bottom"].set_color(grid_color)
+        main_ax.spines["right"].set_color(grid_color)
+        main_ax.tick_params(axis="both", which="both", length=0)
+        main_ax.yaxis.tick_right()
+        main_ax.yaxis.set_label_position("right")
+        main_ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, pos: fmt_price(x, use_comma=False)))
+        plt.setp(main_ax.get_yticklabels(), fontsize=9.5, color=text_muted, fontweight="bold")
+        plt.setp(main_ax.get_xticklabels(), visible=False)
+
+        n_bars = len(df)
+        extra_bars = 15
+        main_ax.set_xlim(-0.8, n_bars + extra_bars)
+
+        # Top Toolbar (Binance TradingView embed style)
+        tf_tabs = ["Time", "15m", "1h", "4h", "1D", "More v"]
+        x_cursor = 0.045
+        for tab in tf_tabs:
+            is_act = (tab.lower() == active_tf)
+            fig.text(
+                x_cursor, 0.955, tab,
+                fontsize=10.5, color="#ffffff" if is_act else text_muted,
+                fontweight="bold" if is_act else "normal", va="center",
+            )
+            x_cursor += 0.110 if "More" in tab else 0.115
+
+        # Top-right subtle toolbar icons (vector shapes, zero missing glyphs)
+        # 1. Line chart icon
+        ix1, iy = 0.785, 0.955
+        fig.lines.extend([
+            lines.Line2D([ix1 - 0.012, ix1 - 0.004, ix1 + 0.004, ix1 + 0.012], [iy - 0.006, iy + 0.006, iy - 0.002, iy + 0.008], transform=fig.transFigure, color=text_color, linewidth=1.4),
+        ])
+        # 2. Sliders / indicator bars icon
+        ix2 = 0.865
+        for dy in (-0.006, 0.0, 0.006):
+            fig.lines.append(lines.Line2D([ix2 - 0.011, ix2 + 0.011], [iy + dy, iy + dy], transform=fig.transFigure, color=text_color, linewidth=1.2))
+        # 3. 2x2 grid icon
+        ix3 = 0.940
+        for dx_g in (-0.007, 0.003):
+            for dy_g in (-0.007, 0.003):
+                fig.patches.append(patches.Rectangle((ix3 + dx_g, iy + dy_g), 0.007, 0.007, transform=fig.transFigure, fill=False, edgecolor=text_color, linewidth=1.1))
+
+        # Horizontal divider under toolbar
+        fig.lines.append(lines.Line2D([0.0, 1.0], [0.922, 0.922], transform=fig.transFigure, color=grid_color, linewidth=1.0))
+
+        # Pair Title & Live 24h Price Change inside top-left of chart
+        base_sym = setup.coin.replace("USDT", "")
+        bars_24h = 6 if active_tf == "4h" else 24
+        df_24h = full_df.tail(min(bars_24h, len(full_df)))
+        open_24h = float(df_24h["Open"].iloc[0])
+        diff_24h = curr_p - open_24h
+        pct_24h = (diff_24h / open_24h) * 100 if open_24h else 0.0
+        chg_color = up_color if diff_24h >= 0 else down_color
+        chg_sign = "+" if diff_24h >= 0 else ""
+
+        fig.text(0.040, 0.878, f"{base_sym}USDT · Binance", fontsize=15.0, color="#eaecef", fontweight="bold", va="center")
+        fig.text(
+            0.040, 0.838,
+            f"{fmt_price(curr_p)}  {chg_sign}{fmt_price(abs(diff_24h)) if diff_24h >= 0 else '-' + fmt_price(abs(diff_24h))} ({chg_sign}{pct_24h:.2f}%)",
+            fontsize=11.0, color=chg_color, fontweight="bold", va="center",
+        )
+
+        # Clean top-right mini buttons ([↓] and [⛶]) matching screenshot
+        btn1 = patches.FancyBboxPatch((0.725, 0.848), 0.052, 0.050, boxstyle="round,pad=0.004,rounding_size=0.010", transform=fig.transFigure, facecolor="#1e222d", edgecolor="#2a2e39", linewidth=0.9)
+        fig.patches.append(btn1)
+        fig.lines.extend([
+            lines.Line2D([0.751, 0.751], [0.863, 0.883], transform=fig.transFigure, color=text_color, linewidth=1.4),
+            lines.Line2D([0.744, 0.751, 0.758], [0.870, 0.862, 0.870], transform=fig.transFigure, color=text_color, linewidth=1.4),
+        ])
+        btn2 = patches.FancyBboxPatch((0.790, 0.848), 0.052, 0.050, boxstyle="round,pad=0.004,rounding_size=0.010", transform=fig.transFigure, facecolor="#eaecef", edgecolor="none")
+        fig.patches.append(btn2)
+        cx_b, cy_b = 0.816, 0.873
+        bw, bh = 0.010, 0.009
+        fig.lines.extend([
+            lines.Line2D([cx_b - bw, cx_b - bw + 0.005], [cy_b + bh, cy_b + bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            lines.Line2D([cx_b - bw, cx_b - bw], [cy_b + bh, cy_b + bh - 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            lines.Line2D([cx_b + bw - 0.005, cx_b + bw], [cy_b + bh, cy_b + bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            lines.Line2D([cx_b + bw, cx_b + bw], [cy_b + bh, cy_b + bh - 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            lines.Line2D([cx_b - bw, cx_b - bw + 0.005], [cy_b - bh, cy_b - bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            lines.Line2D([cx_b - bw, cx_b - bw], [cy_b - bh, cy_b - bh + 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            lines.Line2D([cx_b + bw - 0.005, cx_b + bw], [cy_b - bh, cy_b - bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            lines.Line2D([cx_b + bw, cx_b + bw], [cy_b - bh, cy_b - bh + 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+        ])
+
+        # Official TradingView Position Tool + Directional Projection Arrow Box
+        if setup.direction in ("LONG", "SHORT"):
+            is_long = (setup.direction == "LONG")
+            box_start = max(0, n_bars - 3)
+            box_end = n_bars + 7.5
+            x_coords = np.array([box_start, box_end])
+
+            tp_p = setup.target_price
+            sl_p = setup.stop_loss
+
+            main_ax.fill_between(x_coords, curr_p, tp_p, color=up_color, alpha=0.24, zorder=2)
+            main_ax.fill_between(x_coords, curr_p, sl_p, color=down_color, alpha=0.22, zorder=2)
+            main_ax.hlines(tp_p, box_start, box_end, colors=up_color, linestyles="-", linewidths=1.0, zorder=4)
+            main_ax.hlines(curr_p, box_start, box_end, colors="#787b86", linestyles="-", linewidths=0.8, zorder=4)
+            main_ax.hlines(sl_p, box_start, box_end, colors=down_color, linestyles="-", linewidths=1.0, zorder=4)
+
+            # TradingView Price-Range Directional Arrow Box right alongside Position Tool
+            m_start = n_bars + 8.5
+            m_end = n_bars + 13.5
+            m_mid = (m_start + m_end) / 2.0
+            m_color = "#2962ff" if is_long else down_color
+            m_alpha = 0.16
+
+            m_y0 = min(curr_p, tp_p)
+            m_h = abs(tp_p - curr_p)
+            m_rect = patches.Rectangle((m_start, m_y0), m_end - m_start, m_h, facecolor=m_color, alpha=m_alpha, edgecolor="none", zorder=2)
+            main_ax.add_patch(m_rect)
+
+            main_ax.hlines(tp_p, m_start, m_end, colors=m_color, linestyles="-", linewidths=1.5, zorder=5)
+            main_ax.hlines(curr_p, m_start, m_end, colors=m_color, linestyles="-", linewidths=1.5, zorder=5)
+
+            arrow = patches.FancyArrowPatch(
+                (m_mid, curr_p), (m_mid, tp_p),
+                arrowstyle="-|>,head_length=6,head_width=4",
+                color=m_color, linewidth=1.8, zorder=6,
+            )
+            main_ax.add_patch(arrow)
+
+            # Sleek Floating Move Badge (+X.XX% / -X.XX%) above or below arrow
+            move_diff = abs(tp_p - curr_p)
+            move_pct = (move_diff / curr_p) * 100 if curr_p else 0.0
+            move_sign = "+" if is_long else "-"
+            badge_y = tp_p + (p_range * 0.04) if is_long else tp_p - (p_range * 0.04)
+            main_ax.text(
+                m_mid, badge_y, f" {move_sign}{fmt_price(move_diff)} ({move_sign}{move_pct:.2f}%) ",
+                color="#ffffff", fontsize=8.5, fontweight="bold",
+                ha="center", va="bottom" if is_long else "top",
+                bbox=dict(boxstyle="round,pad=0.28", fc="#2a2e39", ec="#363c4e", lw=0.8),
+                zorder=9,
+            )
+
+            # Dotted current price line across canvas
+            price_pill_col = up_color if is_long else down_color
+            main_ax.axhline(curr_p, color=price_pill_col, linestyle=":", linewidth=1.0, alpha=0.85, zorder=4)
+
+            # Right Y-Axis Colored Price Pills (SL, Current, TP)
+            main_ax.text(
+                1.006, sl_p, f" {fmt_price(sl_p)} ",
+                transform=main_ax.get_yaxis_transform(),
+                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
+                bbox=dict(boxstyle="square,pad=0.32", fc=down_color, ec="none"),
+                zorder=9,
+            )
+            main_ax.text(
+                1.006, tp_p, f" {fmt_price(tp_p)} ",
+                transform=main_ax.get_yaxis_transform(),
+                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
+                bbox=dict(boxstyle="square,pad=0.32", fc=up_color, ec="none"),
+                zorder=9,
+            )
+            main_ax.text(
+                1.006, curr_p, f" {fmt_price(curr_p)} ",
+                transform=main_ax.get_yaxis_transform(),
+                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
+                bbox=dict(boxstyle="square,pad=0.32", fc=price_pill_col, ec="none"),
+                zorder=10,
+            )
+        else:
+            main_ax.axhline(curr_p, color=up_color, linestyle=":", linewidth=1.0, alpha=0.85, zorder=4)
+            main_ax.text(
+                1.006, curr_p, f" {fmt_price(curr_p)} ",
+                transform=main_ax.get_yaxis_transform(),
+                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
+                bbox=dict(boxstyle="square,pad=0.32", fc=up_color, ec="none"),
+                zorder=10,
+            )
+
+        # TradingView Circular Mark in Bottom-Left (matching screenshot)
+        tv_circle = patches.Circle((0.068, 0.065), 0.036, transform=main_ax.transAxes, facecolor="#1e222d", edgecolor="#2a2e39", linewidth=1.0, zorder=8)
+        main_ax.add_patch(tv_circle)
+        main_ax.text(0.068, 0.064, "TV", transform=main_ax.transAxes, color="#ffffff", fontsize=9.5, fontweight="bold", ha="center", va="center", zorder=9)
+
+        # Clean Bottom Timestamps (keep bottom-right corner clear for Binance auto-watermark)
+        if n_bars >= 4:
+            ts_positions = [
+                (0.06, df.index[0]),
+                (0.32, df.index[n_bars // 3]),
+                (0.58, df.index[(2 * n_bars) // 3]),
+                (0.80, df.index[-1]),
+            ]
+            dt_fmt = "%m-%d %H:%M" if active_tf == "4h" else "%H:%M"
+            for xp, dt_val in ts_positions:
+                fig.text(xp, 0.040, dt_val.strftime(dt_fmt), color=text_muted, fontsize=9.5, fontweight="bold", ha="center", va="center")
+
+        timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        prefix = filename_prefix or setup.coin
+        output_file = self.output_dir / f"{prefix}_cryptonexus_{active_tf}_{timestamp_str}.png"
+
+        fig.savefig(output_file, dpi=145, facecolor=bg_color, edgecolor="none")
+        plt.close(fig)
+        logger.info(f"Generated Clean TradingView-Binance 1:1 ({active_tf}) chart: {output_file}")
         return output_file
