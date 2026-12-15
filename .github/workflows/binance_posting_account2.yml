@@ -1,0 +1,171 @@
+name: Binance Square Account 2 Automated Bot
+
+on:
+  schedule:
+    # Runs once every hour (at minute :23, offset from Account 1's :00/:15/:30/:45 schedule)
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    # Allows manual 1-click test run from GitHub Actions tab
+    inputs:
+      force_run:
+        description: 'Force post (bypass coin cooldown)'
+        required: false
+        type: boolean
+        default: false
+      chart_style:
+        description: 'Chart Visual Style (sada=Clean Binance Desktop, mobile=Binance Mobile App, tradingview=TradingView Pro, cryptonexus=Square TV Clean)'
+        required: false
+        type: choice
+        options:
+          - sada
+          - mobile
+          - tradingview
+          - competitor
+          - cryptonexus
+        default: 'sada'
+      coin:
+        description: 'Specific coin to post (e.g. BTC, ETH, SOL, XRP). Leave empty for auto-scan.'
+        required: false
+        type: string
+        default: ''
+      min_volume_millions:
+        description: 'Min 24h Futures Volume in Millions USDT (e.g. 25, 50, 100). Leave empty for default.'
+        required: false
+        type: string
+        default: ''
+      post_style:
+        description: 'Post Copywriting Style (technical=Multi-TP Technical Analysis, clean=Clean Setup, reversal=Trend Reversal, whale=Smart Money, sniper=Short Alert, auto=Rotate)'
+        required: false
+        type: choice
+        options:
+          - technical
+          - clean
+          - reversal
+          - whale
+          - sniper
+          - conversational
+          - danger_zone
+          - auto
+        default: 'technical'
+
+concurrency:
+  group: binance-square-posting-acc2
+  cancel-in-progress: false
+
+jobs:
+  publish_post_acc2:
+    name: Account 2 - Scan Market & Publish Post
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Restore Account 2 SQLite Database Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data/
+          key: square-bot-db-acc2-${{ github.run_id }}
+          restore-keys: |
+            square-bot-db-acc2-
+
+      - name: Execute Account 2 Posting Cycle
+        env:
+          BINANCE_SQUARE_OPENAPI_KEY: ${{ secrets.BINANCE_SQUARE_OPENAPI_KEY_2 }}
+          DISABLE_CLAUDE_API: "true"
+          DRY_RUN: "false"
+          CHART_STYLE: ${{ github.event.inputs.chart_style || 'sada' }}
+          CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
+          WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
+          POST_STYLE: ${{ github.event.inputs.post_style || 'technical' }}
+          MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || '30000000' }}
+          COOLDOWN_HOURS: "4"
+          DAILY_POST_LIMIT: "100"
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$BINANCE_SQUARE_OPENAPI_KEY" ]; then
+            echo "::error::BINANCE_SQUARE_OPENAPI_KEY_2 is not set in Repository Secrets. Please add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          COIN_INPUT="${{ github.event.inputs.coin }}"
+          VOL_INPUT="${{ github.event.inputs.min_volume_millions }}"
+          STYLE_INPUT="${{ github.event.inputs.post_style }}"
+          CHART_INPUT="${{ github.event.inputs.chart_style }}"
+          VOL_FLAG=""
+          if [ -n "$VOL_INPUT" ]; then
+            echo "Custom 24h Futures Volume Filter specified: $VOL_INPUT Million USDT"
+            VOL_FLAG="--min-volume $VOL_INPUT"
+          fi
+
+          CHART_FLAG=""
+          if [ -n "$CHART_INPUT" ]; then
+            echo "Custom Chart Style specified: $CHART_INPUT"
+            CHART_FLAG="--chart-style $CHART_INPUT"
+          fi
+
+          STYLE_FLAG=""
+          if [ -n "$STYLE_INPUT" ]; then
+            CLEAN_STYLE=$(echo "$STYLE_INPUT" | awk '{print $1}' | tr -d ' ' | tr '[:upper:]' '[:lower:]')
+            if [ -n "$CLEAN_STYLE" ]; then
+              echo "Custom Post Style specified: $CLEAN_STYLE (raw: '$STYLE_INPUT')"
+              STYLE_FLAG="--post-style $CLEAN_STYLE"
+            fi
+          fi
+
+          if [ -n "$COIN_INPUT" ]; then
+            echo "Running Account 2 in SPECIFIC COIN mode: $COIN_INPUT..."
+            python main.py --run-once --force --coin "$COIN_INPUT" $VOL_FLAG $CHART_FLAG $STYLE_FLAG
+          elif [ "${{ github.event.inputs.force_run }}" = "true" ]; then
+            echo "Running Account 2 in high-priority force mode..."
+            python main.py --run-once --force $VOL_FLAG $CHART_FLAG $STYLE_FLAG
+          else
+            echo "Running Account 2 in standard hourly cooldown mode..."
+            python main.py --run-once $VOL_FLAG $CHART_FLAG $STYLE_FLAG
+          fi
+
+      - name: Generate Account 2 Run Summary
+        if: always()
+        run: |
+          echo "## 📢 Binance Square Account 2 Run Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Schedule:** Hourly (\`:23\` past every hour UTC)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Chart Visual Style:** \`${{ github.event.inputs.chart_style || 'sada' }} (auto 1H/4H)\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Post Copywriting Style:** \`${{ github.event.inputs.post_style || 'technical' }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [ -f data/latest_post.txt ]; then
+            echo "### 📝 Account 2 Published Post Content Preview:" >> $GITHUB_STEP_SUMMARY
+            echo '```text' >> $GITHUB_STEP_SUMMARY
+            cat data/latest_post.txt >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Save Account 2 SQLite Database Cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/
+          key: square-bot-db-acc2-${{ github.run_id }}
+
+      - name: Upload Account 2 Logs & Charts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: square-bot-acc2-artifacts-${{ github.run_number }}
+          path: |
+            logs/
+            charts/
+          retention-days: 3
