@@ -1,9 +1,8 @@
 name: Binance Square Account 2 Automated Bot
 
 on:
-  schedule:
-    # Runs once every hour (at minute :23, offset from Account 1's :00/:15/:30/:45 schedule)
-    - cron: '23 * * * *'
+  # Driven hourly by Account 1's reliable 15-min Hostinger trigger (publish_post_acc2 job)
+  # and available anytime here for manual 1-click runs.
   workflow_dispatch:
     # Allows manual 1-click test run from GitHub Actions tab
     inputs:

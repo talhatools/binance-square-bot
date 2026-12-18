@@ -1,4 +1,5 @@
 """Bot Orchestrator: Executes the end-to-end 30-minute scanning and posting pipeline."""
+import os
 import logging
 from typing import Optional, Dict, Any
 from config.settings import Settings
@@ -176,8 +177,19 @@ class PostingBot:
         selected_candidate = None
         setup = None
 
+        exclude_raw = os.getenv("EXCLUDE_COINS", "").strip()
+        excluded_coins = set()
+        if not coin and exclude_raw:
+            for item in exclude_raw.split(","):
+                sym = item.strip().upper().replace("$", "")
+                if sym:
+                    excluded_coins.add(sym if sym.endswith("USDT") else f"{sym}USDT")
+
         for candidate in candidates:
             symbol = candidate["symbol"]
+            if symbol in excluded_coins:
+                logger.info(f"Skipping {symbol} (excluded via EXCLUDE_COINS).")
+                continue
             logger.info(f"Evaluating Candidate: {symbol} (Score: {candidate['score']})")
 
             try:
