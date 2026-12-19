@@ -69,9 +69,9 @@ class Settings:
     )
     min_24h_quote_volume: float = field(
         default_factory=lambda: (
-            get_float_env("MIN_24H_QUOTE_VOLUME", 25_000_000.0) * 1_000_000.0
-            if get_float_env("MIN_24H_QUOTE_VOLUME", 25_000_000.0) < 10000.0
-            else get_float_env("MIN_24H_QUOTE_VOLUME", 25_000_000.0)
+            get_float_env("MIN_24H_QUOTE_VOLUME", 15_000_000.0) * 1_000_000.0
+            if get_float_env("MIN_24H_QUOTE_VOLUME", 15_000_000.0) < 10000.0
+            else get_float_env("MIN_24H_QUOTE_VOLUME", 15_000_000.0)
         )
     )
     cooldown_hours: float = field(

@@ -60,8 +60,6 @@ jobs:
     name: Scan Market & Publish Post
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    outputs:
-      posted_coin: ${{ steps.get_posted_coin.outputs.coin }}
 
     steps:
       - name: Checkout Code Repository
@@ -95,7 +93,7 @@ jobs:
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ vars.WATERMARK_TEXT || secrets.WATERMARK_TEXT || 'Talha Sniper' }}
           POST_STYLE: ${{ github.event.inputs.post_style || vars.POST_STYLE || 'cryptonexus' }}
-          MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || vars.MIN_24H_QUOTE_VOLUME || '25000000' }}
+          MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || vars.MIN_24H_QUOTE_VOLUME || '15000000' }}
           COOLDOWN_HOURS: "3"
           DAILY_POST_LIMIT: "100"
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
@@ -151,29 +149,6 @@ jobs:
             cat data/latest_post.txt >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
-
-      - name: Record Posted Coin Output
-        id: get_posted_coin
-        if: always()
-        run: |
-          COIN_OUT=$(python3 - <<'EOF'
-          import os, sqlite3
-          from datetime import datetime, timezone
-          db_path = "data/square_bot.db"
-          coin = ""
-          if os.path.exists(db_path):
-              conn = sqlite3.connect(db_path)
-              row = conn.execute("SELECT coin, created_at FROM posts WHERE status='PUBLISHED' ORDER BY id DESC LIMIT 1").fetchone()
-              if row:
-                  dt = datetime.fromisoformat(row[1])
-                  if dt.tzinfo is None:
-                      dt = dt.replace(tzinfo=timezone.utc)
-                  if (datetime.now(timezone.utc) - dt).total_seconds() < 600:
-                      coin = row[0]
-          print(coin)
-          EOF
-          )
-          echo "coin=$COIN_OUT" >> "$GITHUB_OUTPUT"
 
       - name: Save Updated SQLite Database Cache
         if: always()
@@ -271,10 +246,9 @@ jobs:
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
           POST_STYLE: "technical"
-          MIN_24H_QUOTE_VOLUME: "30000000"
+          MIN_24H_QUOTE_VOLUME: "15000000"
           COOLDOWN_HOURS: "4"
           DAILY_POST_LIMIT: "100"
-          EXCLUDE_COINS: ${{ needs.publish_post.outputs.posted_coin }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -287,7 +261,6 @@ jobs:
           echo "## 📢 Account 2 Hourly Run Summary" >> $GITHUB_STEP_SUMMARY
           echo "- **Chart Visual Style:** \`sada (auto 1H/4H)\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Post Copywriting Style:** \`technical\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Excluded Account 1 Coin:** \`${{ needs.publish_post.outputs.posted_coin || 'none' }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f data/latest_post.txt ]; then
             echo "### 📝 Account 2 Published Post Content Preview:" >> $GITHUB_STEP_SUMMARY

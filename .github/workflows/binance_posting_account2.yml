@@ -89,7 +89,7 @@ jobs:
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
           POST_STYLE: ${{ github.event.inputs.post_style || 'technical' }}
-          MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || '30000000' }}
+          MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || '15000000' }}
           COOLDOWN_HOURS: "4"
           DAILY_POST_LIMIT: "100"
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
