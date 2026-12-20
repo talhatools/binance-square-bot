@@ -36,11 +36,12 @@ on:
         type: string
         default: ''
       post_style:
-        description: 'Post Copywriting Style (cryptonexus=Creator Default Plan A/B Style, clean=Clean Setup, sniper=Short Alert, technical=In-depth TA, auto=Rotate All, conversational=Question Hook, danger_zone=Breakdown Trap, whale=Smart Money, reversal=Trend Reversal)'
+        description: 'Post Copywriting Style (cryptonexus=Creator Default Plan A/B Style, ai_researcher=Human Liquidity/Trap Mix, clean=Clean Setup, sniper=Short Alert, technical=In-depth TA, auto=Rotate All, conversational=Question Hook, danger_zone=Breakdown Trap, whale=Smart Money, reversal=Trend Reversal)'
         required: false
         type: choice
         options:
           - cryptonexus
+          - ai_researcher
           - clean
           - auto
           - sniper
@@ -168,7 +169,7 @@ jobs:
           retention-days: 3
 
   publish_post_acc2:
-    name: Account 2 - Hourly Auto Post (cryptonexus + technical)
+    name: Account 2 - Hourly Auto Post (cryptonexus + ai_researcher)
     needs: publish_post
     if: always()
     runs-on: ubuntu-latest
@@ -245,7 +246,7 @@ jobs:
           CHART_STYLE: "cryptonexus"
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
-          POST_STYLE: "technical"
+          POST_STYLE: "ai_researcher"
           MIN_24H_QUOTE_VOLUME: "15000000"
           COOLDOWN_HOURS: "4"
           DAILY_POST_LIMIT: "100"
@@ -260,7 +261,7 @@ jobs:
         run: |
           echo "## 📢 Account 2 Hourly Run Summary" >> $GITHUB_STEP_SUMMARY
           echo "- **Chart Visual Style:** \`cryptonexus (auto 1H/4H)\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Post Copywriting Style:** \`technical\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Post Copywriting Style:** \`ai_researcher\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f data/latest_post.txt ]; then
             echo "### 📝 Account 2 Published Post Content Preview:" >> $GITHUB_STEP_SUMMARY

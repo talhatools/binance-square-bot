@@ -49,7 +49,7 @@ def test_post_style_selection():
     df_4h = _generate_synthetic_candles(60, "bullish")
     setup = analyzer.analyze("ETHUSDT", df_1h, df_4h)
 
-    styles = ["cryptonexus", "sniper", "technical", "clean", "conversational", "danger_zone", "whale", "reversal"]
+    styles = ["cryptonexus", "ai_researcher", "sniper", "technical", "clean", "conversational", "danger_zone", "whale", "reversal"]
     for style in styles:
         text = writer.generate_post_text(setup, post_style=style)
         assert "$ETH" in text
@@ -65,9 +65,23 @@ def test_post_style_selection():
     assert "Where would you place your stop on this trade?" in nexus_text
     assert "Full setup on the chart below." in nexus_text
 
+    # Verify AI Researcher rotating style on LONG & SHORT
+    short_setup = analyzer.analyze("ETHUSDT", _generate_synthetic_candles(60, "bearish"), _generate_synthetic_candles(60, "bearish"))
+    short_setup.direction = "SHORT"
+    seen_hooks = set()
+    for _ in range(18):
+        ar_long = writer.generate_post_text(setup, post_style="ai_researcher")
+        ar_short = writer.generate_post_text(short_setup, post_style="ai_researcher")
+        assert "$ETH" in ar_long and "TP:" in ar_long and "SL:" in ar_long and "👇🏻" in ar_long
+        assert "$ETH" in ar_short and "TP:" in ar_short and "SL:" in ar_short and "👇🏻" in ar_short
+        seen_hooks.add(ar_long.splitlines()[0])
+    assert len(seen_hooks) >= 2
+
 
 def test_normalize_post_style_verbose():
     from src.ai_writer import normalize_post_style
+    assert normalize_post_style("ai_researcher") == "ai_researcher"
+    assert normalize_post_style("researcher") == "ai_researcher"
     assert normalize_post_style("cryptonexus ➔ SHORT/LONG") == "cryptonexus"
     assert normalize_post_style("cryptonexus_btc") == "cryptonexus"
     assert normalize_post_style("auto (Rotate all styles)") == "auto"

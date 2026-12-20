@@ -33,10 +33,11 @@ on:
         type: string
         default: ''
       post_style:
-        description: 'Post Copywriting Style (technical=Multi-TP Technical Analysis, clean=Clean Setup, reversal=Trend Reversal, whale=Smart Money, sniper=Short Alert, auto=Rotate)'
+        description: 'Post Copywriting Style (ai_researcher=Human Liquidity/Trap Mix, technical=Multi-TP Technical Analysis, clean=Clean Setup, reversal=Trend Reversal, whale=Smart Money, sniper=Short Alert, auto=Rotate)'
         required: false
         type: choice
         options:
+          - ai_researcher
           - technical
           - clean
           - reversal
@@ -45,7 +46,7 @@ on:
           - conversational
           - danger_zone
           - auto
-        default: 'technical'
+        default: 'ai_researcher'
 
 concurrency:
   group: binance-square-posting-acc2
@@ -88,7 +89,7 @@ jobs:
           CHART_STYLE: ${{ github.event.inputs.chart_style || 'cryptonexus' }}
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
-          POST_STYLE: ${{ github.event.inputs.post_style || 'technical' }}
+          POST_STYLE: ${{ github.event.inputs.post_style || 'ai_researcher' }}
           MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || '15000000' }}
           COOLDOWN_HOURS: "4"
           DAILY_POST_LIMIT: "100"
@@ -143,7 +144,7 @@ jobs:
           echo "## 📢 Binance Square Account 2 Run Summary" >> $GITHUB_STEP_SUMMARY
           echo "- **Schedule:** Hourly (\`:23\` past every hour UTC)" >> $GITHUB_STEP_SUMMARY
           echo "- **Chart Visual Style:** \`${{ github.event.inputs.chart_style || 'cryptonexus' }} (auto 1H/4H)\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Post Copywriting Style:** \`${{ github.event.inputs.post_style || 'technical' }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Post Copywriting Style:** \`${{ github.event.inputs.post_style || 'ai_researcher' }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f data/latest_post.txt ]; then
             echo "### 📝 Account 2 Published Post Content Preview:" >> $GITHUB_STEP_SUMMARY

@@ -133,11 +133,26 @@ Structure:
 - 'Full setup on the chart below.'
 """,
     },
+    {
+        "name": "ai_researcher_liquidity",
+        "description": "AI Researcher Style: Conversational First-Person Liquidity & Trap Setup with TP/SL + Chart Pointer",
+        "prompt_instruction": """
+Format: Natural, human first-person liquidity setup modeled on top Binance Square creators (500-950 chars).
+Structure:
+- Varied conversational hook with {cashtag} and 👀 or 😨.
+- Clean 2-line setup:
+  TP: {tp3}
+  SL: {sl} 👇🏻
+- 3 short natural paragraphs discussing liquidity hunts, trapped retail/stops near {key_level}, momentum exhaustion, and defined risk.
+- Natural human closing line (no spammy emojis or 'execute trade now').
+""",
+    },
 ]
 
 
 POST_STYLE_ARCHETYPE_MAP = {
     "cryptonexus": "cryptonexus_signal_plan",
+    "ai_researcher": "ai_researcher_liquidity",
     "sniper": "ultra_short_sniper",
     "danger_zone": "exhaustion_danger_zone",
     "technical": "technical_multi_tp",
@@ -158,6 +173,8 @@ def normalize_post_style(style_str: Optional[str]) -> str:
 
     for candidate in (first_token, raw):
         s = candidate.replace("-", "_").replace(" ", "_")
+        if s in ("ai_researcher", "researcher", "aicrypto", "ai_crypto", "liquidity"):
+            return "ai_researcher"
         if s in ("cryptonexus", "nexus", "creator", "signal_plan", "cryptonexus_signal_plan", "cryptonexus_btc"):
             return "cryptonexus"
         if s in ("sniper", "short", "ultra_short", "fast", "ultra_short_sniper"):
@@ -210,8 +227,14 @@ def get_sample_posts(coin: str = "BTC") -> Dict[str, str]:
     writer = AIWriter(disable_api=True)
     return {
         style: writer.generate_post_text(dummy_setup, post_style=style)
-        for style in ["cryptonexus", "clean", "sniper", "technical", "conversational", "danger_zone", "whale", "reversal"]
+        for style in ["cryptonexus", "ai_researcher", "clean", "sniper", "technical", "conversational", "danger_zone", "whale", "reversal"]
     }
+
+
+def format_usd_price(val: float) -> str:
+    """Formats price always prefixed with '$' like Binance Square human creators ($0.2680, $55.45, $1,485.58)."""
+    s = format_price(val)
+    return s if s.startswith("$") else f"${s}"
 
 
 def format_price(val: float) -> str:
@@ -612,9 +635,146 @@ Strict Rules:
             f"Full setup on the chart below."
         )
 
+        # AI Researcher Multi-Style Pool (Conversational First-Person Liquidity & Market-Structure Setups)
+        u_curr = format_usd_price(setup.current_price)
+        u_tp1 = format_usd_price(targets["tp1"])
+        u_tp2 = format_usd_price(targets["tp2"])
+        u_tp3 = format_usd_price(targets["tp3"])
+        u_sl = format_usd_price(setup.stop_loss)
+        u_key = format_usd_price(key_level_val)
+        u_opp_key = format_usd_price(setup.resistance_level if direction == "LONG" else setup.support_level)
+        tf_display = "4-hour" if getattr(setup, "timeframe", "1h") == "4h" else "1-hour"
+        is_long = (direction == "LONG")
+
+        if is_long:
+            ai_researcher_variants = [
+                # 1. Potential Liquidity Hunt Long
+                (
+                    f"I've got my eyes on a potential liquidity hunt on {cashtag} and I'm not letting this setup go unnoticed. 👀\n\n"
+                    f"Guys, I'm opening a BIG LONG on {cashtag} here.\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"Look at the highlighted zone on the chart. {cashtag} has swept down near {u_key}, and sellers are no longer showing the same pressure they had during the drop.\n\n"
+                    f"According to my liquidity analysis, there's a solid cluster of short-side liquidity sitting above the current price, especially around the {u_tp1} to {u_tp3} region.\n\n"
+                    f"If buyers step back in from here, that upside liquidity could get hunted quickly. My risk is calculated, my invalidation level is clear, and now I'll let the market do its thing.\n\n"
+                    f"Let's see if the bears are ready for what's potentially coming."
+                ),
+                # 2. Sudden Green Candle Setup
+                (
+                    f"Guys, don't be surprised if {cashtag} suddenly prints a strong green candle from here. 👀\n\n"
+                    f"I'm opening a BIG LONG on {cashtag} here.\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"Looking at the {tf_display} chart, {cashtag} tested support around {u_key} and held it cleanly without breaking down further. That reaction is pretty interesting.\n\n"
+                    f"What catches my attention is the heavy pullback we saw earlier, which pulled fresh late shorts into the market. Now there's plenty of upside liquidity sitting above {u_curr}.\n\n"
+                    f"I'm taking advantage of this potential bounce with strictly defined risk (1:{setup.risk_reward:.1f} R:R). Let's see how quickly this one plays out."
+                ),
+                # 3. Contrarian Crowd Reversal Long
+                (
+                    f"Guys, I don't know why everyone keeps waiting for much lower prices when {cashtag} is already giving us a clean opportunity to buy? 👀\n\n"
+                    f"I'm taking a calculated risk and opening a BIG LONG on {cashtag} here.\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"According to my liquidity analysis, there's significant short-side liquidity sitting above the current price, particularly around {u_tp2}. I expect that zone to be targeted as sellers get squeezed.\n\n"
+                    f"I'm not entering just because of one green candle. I'm focusing on liquidity, positioning around {u_key}, and how smart money traps impatient shorts.\n\n"
+                    f"Maybe I'm wrong, but I'd rather follow my own analysis than blindly follow the crowd. Let's see who gets trapped this time."
+                ),
+                # 4. Panic Dip / Trapped Shorts Long
+                (
+                    f"Damn, why is everyone going into panic mode after that red move 😨, and here I am opening a BIG LONG on {cashtag}.\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"{cashtag} dipped straight into an important {u_key} zone, and I've seen this exact type of price action several times near local bottoms. Sharp drops create fear and invite fresh late shorts.\n\n"
+                    f"Now imagine what happens if {cashtag} starts recovering from here instead. Those trapped shorts could add serious buying pressure as they close toward {u_tp1}.\n\n"
+                    f"I'm not claiming the macro bottom is locked in, but with invalidation set at {u_sl}, the upside potential looks worth watching. Let's see who panics next, the bulls or the bears."
+                ),
+                # 5. Scalp / Bounce From Structure Long
+                (
+                    f"Guys, I'm opening a BIG LONG on {cashtag} here. Something interesting is cooking on this chart. 👀\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"Look at how fast {cashtag} flushed down without leaving much time for a bounce. Now it's stabilizing near {u_key}, and those lower rejection wicks are exactly what I wanted to see.\n\n"
+                    f"Think about how many traders chased shorts near the lows and placed their stops right above {u_opp_key}. Once buyers push through, the recovery move could be much faster than people expect.\n\n"
+                    f"Let's see if {cashtag} gives us a clean expansion candle today."
+                ),
+                # 6. Momentum Shift Long
+                (
+                    f"Guys, momentum on {cashtag} could shift back up in just a few candles and I'm opening a BIG LONG here. 👀\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"After the recent sell-off, {cashtag} reclaimed footing around {u_key} on the {tf_display} timeframe, and sellers are struggling to push it lower.\n\n"
+                    f"With short liquidations stacked overhead around {u_tp2} to {u_tp3}, a squeeze can unwind hours of selling in minutes.\n\n"
+                    f"Let's see how quickly this one moves. I'm ready, and the risk is defined. {cashtag}"
+                ),
+            ]
+        else:
+            ai_researcher_variants = [
+                # 1. Potential Liquidity Hunt Short
+                (
+                    f"I've got my eyes on a potential liquidity hunt on {cashtag} and I'm not letting this setup go unnoticed. 👀\n\n"
+                    f"Guys, I'm opening a BIG SHORT on {cashtag} here.\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"Look at the highlighted zone on the chart. {cashtag} is struggling to hold above {u_key}, and buyers are no longer showing the same strength they had during the push.\n\n"
+                    f"According to my analysis, there's a significant pocket of late buyers' liquidity sitting below the current price, especially toward the {u_tp1} to {u_tp3} region.\n\n"
+                    f"If selling pressure picks up, that downside liquidity could get hunted fast. My risk is calculated, my invalidation level is clear, and now I'll let the market do its thing.\n\n"
+                    f"Let's see if the bulls are ready for what's potentially coming."
+                ),
+                # 2. Sudden Red Candle Short
+                (
+                    f"Guys, don't be surprised if {cashtag} suddenly prints a big red candle from here. 👀\n\n"
+                    f"I'm opening a BIG SHORT on {cashtag} here.\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"Looking at the {tf_display} timeframe, {cashtag} pushed toward {u_key} but failed to sustain that momentum. The rejection is quite interesting, and selling pressure is starting to show.\n\n"
+                    f"What makes this setup appealing is the aggressive push we had earlier without a proper pullback. There's potentially plenty of long liquidity sitting below {u_curr}.\n\n"
+                    f"I'm simply taking advantage of a potential downside correction with defined risk (1:{setup.risk_reward:.1f} R:R). Let's see how quickly this one plays out."
+                ),
+                # 3. Bull Trap / Rejection Short
+                (
+                    f"Guys, I'm opening a BIG SHORT on {cashtag} right here. 👀\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"Notice how {cashtag} pumped into {u_key} and stalled out almost immediately. That upper rejection looks like a potential bull trap to me.\n\n"
+                    f"According to my liquidity analysis, most of the nearby short stops were already swept during the spike, leaving fresh late-buyer stops stacked below toward {u_tp1}.\n\n"
+                    f"If {cashtag} loses local support, selling pressure could accelerate quickly. Let's see what happens next."
+                ),
+                # 4. Scalp Short on Rejection Wicks
+                (
+                    f"Guys, I'm opening a BIG SHORT on {cashtag} here. Something interesting is cooking on this chart. 👀\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"Just look at how aggressively {cashtag} pushed up without giving a clean correction. Now it's struggling around {u_key}, and those rejection wicks are exactly what I wanted to see.\n\n"
+                    f"Imagine how many late buyers jumped in near the highs and placed their stops right underneath. Once selling pressure kicks in toward {u_tp1}, the drop can move faster than people expect.\n\n"
+                    f"I just want to catch a clean downside swing with defined risk at {u_sl}. Let's see if {cashtag} delivers."
+                ),
+                # 5. Momentum Shift / Unwind Short
+                (
+                    f"Guys, the recent push on {cashtag} could unwind in just a few candles and I'm opening a BIG SHORT here. 👀\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"On the {tf_display} chart, momentum is fading right below {u_key}, and buyers are struggling to push {cashtag} higher.\n\n"
+                    f"Now think about all the leveraged longs sitting below current levels with liquidations stacked toward {u_tp2} and {u_tp3}. Once momentum flips, these pairs can lose hours of gains in minutes.\n\n"
+                    f"Let's see how quickly this one moves. Risk is defined. {cashtag}"
+                ),
+                # 6. Fake Breakout / Unwind Short
+                (
+                    f"Guys, I'm opening a BIG SHORT on {cashtag} here, and I think the next move could catch a lot of longs off guard. 👀\n\n"
+                    f"TP: {u_tp3}\n"
+                    f"SL: {u_sl} 👇🏻\n\n"
+                    f"They pushed {cashtag} into {u_key}, but look at what happened right after — buyers couldn't sustain the move and price is starting to show weakness.\n\n"
+                    f"There's untested liquidity sitting below this rally, particularly around {u_tp1} to {u_tp3}. If this turns out to be a fake breakout, the correction could happen even faster than the push itself.\n\n"
+                    f"I don't know how much further they try to stretch it, but with SL clearly set at {u_sl}, this setup is worth watching. Let's see if the analysis plays out again."
+                ),
+            ]
+
+        ai_researcher_post = random.choice(ai_researcher_variants)
+
         templates_map = {
             # 0. CryptoNexus Creator Default Format (Structured Signal + Why + Plan A / Plan B)
             "cryptonexus": cryptonexus_post,
+            # 0b. AI Researcher Format (Human First-Person Liquidity & Trap Setups - Rotates 6 Styles)
+            "ai_researcher": ai_researcher_post,
             # 1. Ultra-Short / Fast Sniper Alert (under 250 chars)
             "sniper": (
                 f"🚀 Guys, {action} {cashtag} Now!\n\n"
