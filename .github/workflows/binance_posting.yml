@@ -18,6 +18,7 @@ on:
         type: choice
         options:
           - cryptonexus
+          - ai_researcher
           - tradingview
           - sada
           - mobile
@@ -169,7 +170,7 @@ jobs:
           retention-days: 3
 
   publish_post_acc2:
-    name: Account 2 - Hourly Auto Post (cryptonexus + ai_researcher)
+    name: Account 2 - Hourly Auto Post (ai_researcher chart + posts)
     needs: publish_post
     if: always()
     runs-on: ubuntu-latest
@@ -243,7 +244,7 @@ jobs:
           BINANCE_SQUARE_OPENAPI_KEY: ${{ secrets.BINANCE_SQUARE_OPENAPI_KEY_2 }}
           DISABLE_CLAUDE_API: "true"
           DRY_RUN: "false"
-          CHART_STYLE: "cryptonexus"
+          CHART_STYLE: "ai_researcher"
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
           POST_STYLE: "ai_researcher"
@@ -260,7 +261,7 @@ jobs:
         if: always() && steps.check_cadence.outputs.should_run == 'true'
         run: |
           echo "## 📢 Account 2 Hourly Run Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Chart Visual Style:** \`cryptonexus (auto 1H/4H)\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Chart Visual Style:** \`ai_researcher (auto 1H/4H)\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Post Copywriting Style:** \`ai_researcher\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [ -f data/latest_post.txt ]; then

@@ -43,11 +43,16 @@ def test_chart_generation_both_styles():
         assert "4h" in Path(tv_4h_path).name.lower()
         assert Path(tv_4h_path).stat().st_size > 1000
 
-        # 6. Test CryptoNexus Pro EMA Ribbon + Multi-RSI + R:R Box 4H & auto timeframe
+        # 6. Test CryptoNexus & AI Researcher 1:1 TradingView-in-Binance styles
         nexus_path = chart_gen.generate_chart(setup, bars_count=40, style="cryptonexus", timeframe="4h")
         assert Path(nexus_path).exists()
         assert "cryptonexus_4h" in Path(nexus_path).name.lower()
         assert Path(nexus_path).stat().st_size > 1000
+
+        researcher_path = chart_gen.generate_chart(setup, bars_count=38, style="ai_researcher", timeframe="1h")
+        assert Path(researcher_path).exists()
+        assert "ai_researcher_1h" in Path(researcher_path).name.lower()
+        assert Path(researcher_path).stat().st_size > 1000
 
         auto_path = chart_gen.generate_chart(setup, bars_count=40, style="cryptonexus", timeframe="auto")
         assert Path(auto_path).exists()

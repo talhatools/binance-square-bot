@@ -1,5 +1,6 @@
 """Chart Generator: Creates authentic TradingView Pro and Binance App competitor-style charts."""
 import os
+import random
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -252,11 +253,13 @@ class ChartGenerator:
         if chosen_style in ("both", "alternate", "auto", "mix"):
             chosen_style = next(self._style_cycle)
 
-        eval_bars = bars_count or (38 if chosen_style in ("cryptonexus", "nexus", "tv_binance", "binance_pro") else 72)
+        eval_bars = bars_count or (38 if chosen_style in ("cryptonexus", "nexus", "tv_binance", "binance_pro", "ai_researcher", "researcher", "aicrypto") else 72)
         chosen_tf = self._choose_best_timeframe(setup, eval_bars) if raw_tf in ("auto", "smart", "adaptive") else raw_tf
 
         if chosen_style in ("cryptonexus", "nexus", "tv_binance", "binance_pro"):
-            return self._render_tv_binance_clean(setup, bars_count or 38, filename_prefix, timeframe=chosen_tf)
+            return self._render_tv_binance_clean(setup, bars_count or 38, filename_prefix, timeframe=chosen_tf, mode="cryptonexus")
+        elif chosen_style in ("ai_researcher", "researcher", "aicrypto"):
+            return self._render_tv_binance_clean(setup, bars_count or 38, filename_prefix, timeframe=chosen_tf, mode="ai_researcher")
         elif chosen_style in ("vegas", "binance_rsi"):
             return self._render_binance_pro_ema_rsi(setup, bars_count or 72, filename_prefix, timeframe=chosen_tf)
         elif chosen_style in ("mobile", "binance_mobile", "phone", "portrait"):
@@ -1626,16 +1629,15 @@ class ChartGenerator:
         bars_count: int = 38,
         filename_prefix: Optional[str] = None,
         timeframe: str = "4h",
+        mode: str = "cryptonexus",
+        visual_variant: Optional[str] = None,
     ) -> Path:
         """
-        Renders an authentic 1:1 Square TradingView-in-Binance chart:
-        - Pure clean candlesticks (38 chunky candles, ZERO cluttered MA/EMA/RSI/Vol)
-        - Adaptive active timeframe highlighted ('1h' or '4h')
-        - Pair & live 24h change header ('COINUSDT · Binance')
-        - Official TradingView Long/Short Position Tool anchored on latest candles
-        - TradingView Measure/Projection Arrow Box showing exact direction & % move
-        - Crisp colored Y-axis price pills (SL Red, Entry/Current, TP Green)
-        - Bottom-left circular TV mark & clean bottom timestamps
+        Renders an authentic 1:1 Square TradingView-in-Binance chart.
+        - mode='cryptonexus': Clean 1:1 TV-in-Binance chart with Position Tool + Price-Range Arrow Box.
+        - mode='ai_researcher': Rotates across AI Researcher's 3 signature styles
+          (Position Tool + Vertical Impulse Bar, Price-Range Arrow Box, or Golden Zone + White Arrow),
+          with yellow dashed key liquidity level and smart Y-axis pill collision guard.
         """
         is_4h = (timeframe.lower() == "4h")
         if is_4h and setup.df_4h is not None and not setup.df_4h.empty:
@@ -1773,7 +1775,7 @@ class ChartGenerator:
         # Horizontal divider under toolbar
         fig.lines.append(lines.Line2D([0.0, 1.0], [0.922, 0.922], transform=fig.transFigure, color=grid_color, linewidth=1.0))
 
-        # Pair Title & Live 24h Price Change inside top-left of chart
+        is_researcher = (mode == "ai_researcher")
         base_sym = setup.coin.replace("USDT", "")
         bars_24h = 6 if active_tf == "4h" else 24
         df_24h = full_df.tail(min(bars_24h, len(full_df)))
@@ -1783,7 +1785,12 @@ class ChartGenerator:
         chg_color = up_color if diff_24h >= 0 else down_color
         chg_sign = "+" if diff_24h >= 0 else ""
 
-        fig.text(0.040, 0.878, f"{base_sym}USDT · Binance", fontsize=15.0, color="#eaecef", fontweight="bold", va="center")
+        title_text = (
+            f"{base_sym}USDT · Binance"
+            if (not is_researcher or base_sym in ("BTC", "ETH"))
+            else f"{base_sym}USDT Last Price · Binance"
+        )
+        fig.text(0.040, 0.878, title_text, fontsize=14.5 if is_researcher else 15.0, color="#eaecef", fontweight="bold", va="center")
         fig.text(
             0.040, 0.838,
             f"{fmt_price(curr_p)}  {chg_sign}{fmt_price(abs(diff_24h)) if diff_24h >= 0 else '-' + fmt_price(abs(diff_24h))} ({chg_sign}{pct_24h:.2f}%)",
@@ -1791,115 +1798,179 @@ class ChartGenerator:
         )
 
         # Clean top-right mini buttons ([↓] and [⛶]) matching screenshot
-        btn1 = patches.FancyBboxPatch((0.725, 0.848), 0.052, 0.050, boxstyle="round,pad=0.004,rounding_size=0.010", transform=fig.transFigure, facecolor="#1e222d", edgecolor="#2a2e39", linewidth=0.9)
-        fig.patches.append(btn1)
-        fig.lines.extend([
-            lines.Line2D([0.751, 0.751], [0.863, 0.883], transform=fig.transFigure, color=text_color, linewidth=1.4),
-            lines.Line2D([0.744, 0.751, 0.758], [0.870, 0.862, 0.870], transform=fig.transFigure, color=text_color, linewidth=1.4),
-        ])
-        btn2 = patches.FancyBboxPatch((0.790, 0.848), 0.052, 0.050, boxstyle="round,pad=0.004,rounding_size=0.010", transform=fig.transFigure, facecolor="#eaecef", edgecolor="none")
-        fig.patches.append(btn2)
-        cx_b, cy_b = 0.816, 0.873
-        bw, bh = 0.010, 0.009
-        fig.lines.extend([
-            lines.Line2D([cx_b - bw, cx_b - bw + 0.005], [cy_b + bh, cy_b + bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
-            lines.Line2D([cx_b - bw, cx_b - bw], [cy_b + bh, cy_b + bh - 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
-            lines.Line2D([cx_b + bw - 0.005, cx_b + bw], [cy_b + bh, cy_b + bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
-            lines.Line2D([cx_b + bw, cx_b + bw], [cy_b + bh, cy_b + bh - 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
-            lines.Line2D([cx_b - bw, cx_b - bw + 0.005], [cy_b - bh, cy_b - bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
-            lines.Line2D([cx_b - bw, cx_b - bw], [cy_b - bh, cy_b - bh + 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
-            lines.Line2D([cx_b + bw - 0.005, cx_b + bw], [cy_b - bh, cy_b - bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
-            lines.Line2D([cx_b + bw, cx_b + bw], [cy_b - bh, cy_b - bh + 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
-        ])
+        if not is_researcher:
+            btn1 = patches.FancyBboxPatch((0.725, 0.848), 0.052, 0.050, boxstyle="round,pad=0.004,rounding_size=0.010", transform=fig.transFigure, facecolor="#1e222d", edgecolor="#2a2e39", linewidth=0.9)
+            fig.patches.append(btn1)
+            fig.lines.extend([
+                lines.Line2D([0.751, 0.751], [0.863, 0.883], transform=fig.transFigure, color=text_color, linewidth=1.4),
+                lines.Line2D([0.744, 0.751, 0.758], [0.870, 0.862, 0.870], transform=fig.transFigure, color=text_color, linewidth=1.4),
+            ])
+            btn2 = patches.FancyBboxPatch((0.790, 0.848), 0.052, 0.050, boxstyle="round,pad=0.004,rounding_size=0.010", transform=fig.transFigure, facecolor="#eaecef", edgecolor="none")
+            fig.patches.append(btn2)
+            cx_b, cy_b = 0.816, 0.873
+            bw, bh = 0.010, 0.009
+            fig.lines.extend([
+                lines.Line2D([cx_b - bw, cx_b - bw + 0.005], [cy_b + bh, cy_b + bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+                lines.Line2D([cx_b - bw, cx_b - bw], [cy_b + bh, cy_b + bh - 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+                lines.Line2D([cx_b + bw - 0.005, cx_b + bw], [cy_b + bh, cy_b + bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+                lines.Line2D([cx_b + bw, cx_b + bw], [cy_b + bh, cy_b + bh - 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+                lines.Line2D([cx_b - bw, cx_b - bw + 0.005], [cy_b - bh, cy_b - bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+                lines.Line2D([cx_b - bw, cx_b - bw], [cy_b - bh, cy_b - bh + 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+                lines.Line2D([cx_b + bw - 0.005, cx_b + bw], [cy_b - bh, cy_b - bh], transform=fig.transFigure, color="#131722", linewidth=1.6),
+                lines.Line2D([cx_b + bw, cx_b + bw], [cy_b - bh, cy_b - bh + 0.005], transform=fig.transFigure, color="#131722", linewidth=1.6),
+            ])
 
-        # Official TradingView Position Tool + Directional Projection Arrow Box
+        pill_positions = []
+        y_span = (y_max - y_min) if (y_max > y_min) else (curr_p * 0.1)
+
+        # Official TradingView Position Tool + Directional Annotations
         if setup.direction in ("LONG", "SHORT"):
             is_long = (setup.direction == "LONG")
             box_start = max(0, n_bars - 3)
             box_end = n_bars + 7.5
-            x_coords = np.array([box_start, box_end])
-
             tp_p = setup.target_price
             sl_p = setup.stop_loss
 
-            main_ax.fill_between(x_coords, curr_p, tp_p, color=up_color, alpha=0.24, zorder=2)
-            main_ax.fill_between(x_coords, curr_p, sl_p, color=down_color, alpha=0.22, zorder=2)
+            # In AI Researcher mode, anchor entry cleanly when slightly offset from curr_p
+            entry_p = curr_p
+            if is_researcher:
+                cand_entry = setup.entry_low if is_long else setup.entry_high
+                if cand_entry and not np.isnan(cand_entry):
+                    if abs(curr_p - cand_entry) / y_span >= 0.055 and ((is_long and cand_entry < tp_p) or ((not is_long) and cand_entry > tp_p)):
+                        entry_p = cand_entry
+
+            x_coords = np.array([box_start, box_end])
+            main_ax.fill_between(x_coords, entry_p, tp_p, color=up_color, alpha=0.24, zorder=2)
+            main_ax.fill_between(x_coords, entry_p, sl_p, color=down_color, alpha=0.22, zorder=2)
             main_ax.hlines(tp_p, box_start, box_end, colors=up_color, linestyles="-", linewidths=1.0, zorder=4)
-            main_ax.hlines(curr_p, box_start, box_end, colors="#787b86", linestyles="-", linewidths=0.8, zorder=4)
+            main_ax.hlines(entry_p, box_start, box_end, colors="#787b86", linestyles="-", linewidths=0.8, zorder=4)
             main_ax.hlines(sl_p, box_start, box_end, colors=down_color, linestyles="-", linewidths=1.0, zorder=4)
 
-            # TradingView Price-Range Directional Arrow Box right alongside Position Tool
-            m_start = n_bars + 8.5
-            m_end = n_bars + 13.5
-            m_mid = (m_start + m_end) / 2.0
-            m_color = "#2962ff" if is_long else down_color
-            m_alpha = 0.16
-
-            m_y0 = min(curr_p, tp_p)
-            m_h = abs(tp_p - curr_p)
-            m_rect = patches.Rectangle((m_start, m_y0), m_end - m_start, m_h, facecolor=m_color, alpha=m_alpha, edgecolor="none", zorder=2)
-            main_ax.add_patch(m_rect)
-
-            main_ax.hlines(tp_p, m_start, m_end, colors=m_color, linestyles="-", linewidths=1.5, zorder=5)
-            main_ax.hlines(curr_p, m_start, m_end, colors=m_color, linestyles="-", linewidths=1.5, zorder=5)
-
-            arrow = patches.FancyArrowPatch(
-                (m_mid, curr_p), (m_mid, tp_p),
-                arrowstyle="-|>,head_length=6,head_width=4",
-                color=m_color, linewidth=1.8, zorder=6,
+            chosen_variant = visual_variant or (
+                random.choice(["impulse_bar", "price_range", "zone_arrow"]) if is_researcher else "price_range"
             )
-            main_ax.add_patch(arrow)
 
-            # Sleek Floating Move Badge (+X.XX% / -X.XX%) above or below arrow
-            move_diff = abs(tp_p - curr_p)
-            move_pct = (move_diff / curr_p) * 100 if curr_p else 0.0
-            move_sign = "+" if is_long else "-"
-            badge_y = tp_p + (p_range * 0.04) if is_long else tp_p - (p_range * 0.04)
-            main_ax.text(
-                m_mid, badge_y, f" {move_sign}{fmt_price(move_diff)} ({move_sign}{move_pct:.2f}%) ",
-                color="#ffffff", fontsize=8.5, fontweight="bold",
-                ha="center", va="bottom" if is_long else "top",
-                bbox=dict(boxstyle="round,pad=0.28", fc="#2a2e39", ec="#363c4e", lw=0.8),
-                zorder=9,
-            )
+            yellow_p = None
+            if is_researcher and chosen_variant in ("impulse_bar", "zone_arrow"):
+                cand_y = entry_p + (tp_p - entry_p) * 0.78
+                if abs(cand_y - tp_p) / y_span >= 0.055 and abs(cand_y - curr_p) / y_span >= 0.055:
+                    yellow_p = cand_y
+                    main_ax.axhline(yellow_p, color="#e5c400", linestyle=(0, (4, 3)), linewidth=1.1, alpha=0.9, zorder=3)
+
+            if chosen_variant == "impulse_bar":
+                # Signature AI Researcher thick solid vertical impulse bar beside last candles
+                bar_x = n_bars - 0.15
+                bar_w = 1.05
+                bar_col = down_color if not is_long else up_color
+                bar_y0 = min(curr_p, tp_p)
+                bar_h = abs(tp_p - curr_p)
+                impulse_rect = patches.Rectangle((bar_x, bar_y0), bar_w, bar_h, facecolor=bar_col, edgecolor="none", alpha=0.92, zorder=5)
+                main_ax.add_patch(impulse_rect)
+            elif chosen_variant == "zone_arrow":
+                # Highlighted golden/amber liquidity zone + clean white directional arrow inside TP zone
+                zone_h = y_span * 0.055
+                zone_center = entry_p
+                zone_rect = patches.Rectangle(
+                    (max(0, n_bars - 14), zone_center - zone_h / 2.0),
+                    21.5, zone_h, facecolor="#f0b90b", alpha=0.14, edgecolor="none", zorder=2,
+                )
+                main_ax.add_patch(zone_rect)
+                arrow_x0 = box_start + 1.2
+                arrow_x1 = box_end - 1.5
+                white_arrow = patches.FancyArrowPatch(
+                    (arrow_x0, entry_p), (arrow_x1, tp_p),
+                    arrowstyle="-|>,head_length=7,head_width=4.5",
+                    color="#ffffff", linewidth=2.2, zorder=6,
+                )
+                main_ax.add_patch(white_arrow)
+            else:
+                # TradingView Price-Range Directional Arrow Box right alongside Position Tool
+                m_start = n_bars + 8.5
+                m_end = n_bars + 13.5
+                m_mid = (m_start + m_end) / 2.0
+                m_color = "#2962ff" if is_long else down_color
+                m_alpha = 0.16
+
+                m_y0 = min(curr_p, tp_p)
+                m_h = abs(tp_p - curr_p)
+                m_rect = patches.Rectangle((m_start, m_y0), m_end - m_start, m_h, facecolor=m_color, alpha=m_alpha, edgecolor="none", zorder=2)
+                main_ax.add_patch(m_rect)
+
+                main_ax.hlines(tp_p, m_start, m_end, colors=m_color, linestyles="-", linewidths=1.5, zorder=5)
+                main_ax.hlines(curr_p, m_start, m_end, colors=m_color, linestyles="-", linewidths=1.5, zorder=5)
+
+                arrow = patches.FancyArrowPatch(
+                    (m_mid, curr_p), (m_mid, tp_p),
+                    arrowstyle="-|>,head_length=6,head_width=4",
+                    color=m_color, linewidth=1.8, zorder=6,
+                )
+                main_ax.add_patch(arrow)
+
+                # Sleek Floating Move Badge (+X.XX% / -X.XX%) above or below arrow
+                move_diff = abs(tp_p - curr_p)
+                move_pct = (move_diff / curr_p) * 100 if curr_p else 0.0
+                move_sign = "+" if is_long else "-"
+                badge_y = tp_p + (p_range * 0.04) if is_long else tp_p - (p_range * 0.04)
+                main_ax.text(
+                    m_mid, badge_y, f" {move_sign}{fmt_price(move_diff)} ({move_sign}{move_pct:.2f}%) ",
+                    color="#ffffff", fontsize=8.5, fontweight="bold",
+                    ha="center", va="bottom" if is_long else "top",
+                    bbox=dict(boxstyle="round,pad=0.28", fc="#2a2e39", ec="#363c4e", lw=0.8),
+                    zorder=9,
+                )
 
             # Dotted current price line across canvas
             price_pill_col = up_color if is_long else down_color
             main_ax.axhline(curr_p, color=price_pill_col, linestyle=":", linewidth=1.0, alpha=0.85, zorder=4)
 
-            # Right Y-Axis Colored Price Pills (SL, Current, TP)
-            main_ax.text(
-                1.006, sl_p, f" {fmt_price(sl_p)} ",
-                transform=main_ax.get_yaxis_transform(),
-                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
-                bbox=dict(boxstyle="square,pad=0.32", fc=down_color, ec="none"),
-                zorder=9,
-            )
-            main_ax.text(
-                1.006, tp_p, f" {fmt_price(tp_p)} ",
-                transform=main_ax.get_yaxis_transform(),
-                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
-                bbox=dict(boxstyle="square,pad=0.32", fc=up_color, ec="none"),
-                zorder=9,
-            )
-            main_ax.text(
-                1.006, curr_p, f" {fmt_price(curr_p)} ",
-                transform=main_ax.get_yaxis_transform(),
-                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
-                bbox=dict(boxstyle="square,pad=0.32", fc=price_pill_col, ec="none"),
-                zorder=10,
-            )
+            # Right Y-Axis Colored Price Pills (SL, Entry if distinct, Yellow Liquidity, TP, Current)
+            pill_specs = [
+                (sl_p, down_color, "#ffffff", 9),
+                (tp_p, up_color, "#ffffff", 9),
+                (curr_p, price_pill_col, "#ffffff", 11),
+            ]
+            if entry_p != curr_p:
+                pill_specs.append((entry_p, "#787b86", "#ffffff", 10))
+            if yellow_p is not None:
+                pill_specs.append((yellow_p, "#e5c400", "#131722", 10))
+
+            for pv, bg_p, fg_p, z_p in pill_specs:
+                pill_positions.append(pv)
+                main_ax.text(
+                    1.008, pv, f" {fmt_price(pv)} ",
+                    transform=main_ax.get_yaxis_transform(),
+                    color=fg_p, fontsize=8.8, fontweight="bold", va="center", ha="left",
+                    bbox=dict(boxstyle="square,pad=0.30", fc=bg_p, ec="none"),
+                    zorder=z_p,
+                )
         else:
             main_ax.axhline(curr_p, color=up_color, linestyle=":", linewidth=1.0, alpha=0.85, zorder=4)
+            pill_positions.append(curr_p)
             main_ax.text(
-                1.006, curr_p, f" {fmt_price(curr_p)} ",
+                1.008, curr_p, f" {fmt_price(curr_p)} ",
                 transform=main_ax.get_yaxis_transform(),
-                color="#ffffff", fontsize=9.0, fontweight="bold", va="center", ha="left",
-                bbox=dict(boxstyle="square,pad=0.32", fc=up_color, ec="none"),
+                color="#ffffff", fontsize=8.8, fontweight="bold", va="center", ha="left",
+                bbox=dict(boxstyle="square,pad=0.30", fc=up_color, ec="none"),
                 zorder=10,
             )
 
-        # TradingView Circular Mark in Bottom-Left (matching screenshot)
+        # Suppress grey Y-axis tick labels that collide behind colored pills
+        fig.canvas.draw()
+        for tick_lbl in main_ax.get_yticklabels():
+            ty = tick_lbl.get_position()[1]
+            if any(abs(ty - pv) / y_span < 0.055 for pv in pill_positions):
+                tick_lbl.set_visible(False)
+
+        # Far-left subtle '>' sidebar tab + Bottom-left circular TV mark
+        if is_researcher:
+            tab_patch = patches.FancyBboxPatch(
+                (0.0, 0.115), 0.016, 0.045,
+                boxstyle="round,pad=0.002,rounding_size=0.008",
+                transform=fig.transFigure, facecolor="#eaecef", edgecolor="none", zorder=9,
+            )
+            fig.patches.append(tab_patch)
+            fig.text(0.008, 0.137, ">", color="#131722", fontsize=8.5, fontweight="bold", ha="center", va="center", zorder=10)
+
         tv_circle = patches.Circle((0.068, 0.065), 0.036, transform=main_ax.transAxes, facecolor="#1e222d", edgecolor="#2a2e39", linewidth=1.0, zorder=8)
         main_ax.add_patch(tv_circle)
         main_ax.text(0.068, 0.064, "TV", transform=main_ax.transAxes, color="#ffffff", fontsize=9.5, fontweight="bold", ha="center", va="center", zorder=9)
@@ -1918,7 +1989,8 @@ class ChartGenerator:
 
         timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         prefix = filename_prefix or setup.coin
-        output_file = self.output_dir / f"{prefix}_cryptonexus_{active_tf}_{timestamp_str}.png"
+        style_slug = "ai_researcher" if is_researcher else "cryptonexus"
+        output_file = self.output_dir / f"{prefix}_{style_slug}_{active_tf}_{timestamp_str}.png"
 
         fig.savefig(output_file, dpi=145, facecolor=bg_color, edgecolor="none")
         plt.close(fig)
