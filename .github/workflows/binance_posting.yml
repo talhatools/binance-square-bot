@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       chart_style:
-        description: 'Chart Visual Style (cryptonexus=Binance Pro EMA Ribbon + Multi-RSI + R:R Box 4H, tradingview=Pro Dark 4H, sada=Clean Binance Screenshot, mobile=Binance Mobile App, competitor=Competitor With Lines, both=Mix)'
+        description: 'Chart Visual Style (cryptonexus=1:1 TV-in-Binance Clean, ai_researcher=1:1 TV-in-Binance 3 Rotating Styles, tradingview=Pro Dark 4H, sada=Clean Binance Screenshot, mobile=Binance Mobile App, competitor=Competitor With Lines, both=Mix)'
         required: false
         type: choice
         options:

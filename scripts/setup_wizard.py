@@ -119,17 +119,23 @@ def main():
     print("\n-----------------------------------------------------------------")
     print("📌 STEP 3: Chart Visual Style")
     print("Choose how trade setup charts will look:")
-    print("  [1] Both / Alternate (Mix of TradingView Pro & Binance Mobile) [Recommended]")
-    print("  [2] TradingView Pro Dark Style only")
-    print("  [3] Binance Competitor Mobile App Style only")
+    print("  [1] CryptoNexus 1:1 TV-in-Binance Clean [Recommended]")
+    print("  [2] AI Researcher 1:1 TV-in-Binance (3 Rotating Liquidity/Arrow Styles)")
+    print("  [3] TradingView Pro Dark Style only")
+    print("  [4] Binance Competitor Mobile App Style only")
+    print("  [5] Both / Alternate (Mix of TradingView Pro & Binance Mobile)")
     print("-----------------------------------------------------------------")
-    style_choice = prompt_input("Select Chart Style [1, 2, or 3]", default="1")
+    style_choice = prompt_input("Select Chart Style [1-5]", default="1")
     if style_choice == "2":
-        chart_style = "tradingview"
+        chart_style = "ai_researcher"
     elif style_choice == "3":
+        chart_style = "tradingview"
+    elif style_choice == "4":
         chart_style = "binance"
-    else:
+    elif style_choice == "5":
         chart_style = "both"
+    else:
+        chart_style = "cryptonexus"
 
     print("\n-----------------------------------------------------------------")
     print("📌 STEP 4: Posting Interval")

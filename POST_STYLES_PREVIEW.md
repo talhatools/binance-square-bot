@@ -8,6 +8,7 @@ Yeh guide aapko bot ke tamaam **7 Post Copywriting Styles** ke live examples aur
 
 | Style Key | Best For | Typical Length |
 | :--- | :--- | :--- |
+| **`ai_researcher`** | Human first-person liquidity/trap storytelling (rotates 6 styles) + `ai_researcher` 1:1 TV charts | ~650–850 characters |
 | **`sniper`** | Tez mobile traders ke liye ultra-short signal call | ~210 characters |
 | **`technical`** | Serious traders ke liye MA20, RSI aur Multi-TP percentage analysis | ~490 characters |
 | **`clean`** | Saaf-suthra aur modern trading setup with widget CTA | ~310 characters |
@@ -152,6 +153,28 @@ Look at the chart: after that heavy move, $BTC is finally holding structure at $
 
 The flush already happened. Now let's catch the recovery wave!
 Trade $BTC now! 🚀
+```
+
+---
+
+### 8. 🧠 `ai_researcher` (Human Liquidity & Trap Setup — Rotates 6 Styles)
+> **Natural conversational voice, clean `TP`/`SL 👇🏻`, aur liquidity/trap storytelling (Account 2 default):**
+
+```text
+I've got my eyes on a potential liquidity hunt on $ETH and I'm not letting this setup go unnoticed. 👀
+
+Guys, I'm opening a BIG SHORT on $ETH here.
+
+TP: $1,485.58
+SL: $1,595.45 👇🏻
+
+Look at the highlighted zone on the chart. $ETH is struggling to reclaim this area, and buyers are no longer showing the same strength they had during the push.
+
+According to my analysis, there's a significant pocket of late buyers' liquidity sitting below the current price, especially toward the $1,500 region.
+
+If selling pressure picks up, that downside liquidity could get hunted fast. My risk is calculated, my invalidation level is clear, and now I'll let the market do its thing.
+
+Let's see if the bulls are ready for what's potentially coming.
 ```
 
 ---

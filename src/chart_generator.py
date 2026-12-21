@@ -240,7 +240,8 @@ class ChartGenerator:
     ) -> Path:
         """
         Generates a chart according to requested or alternating style:
-        - 'cryptonexus' / 'binance_pro' (Default: Clean Binance Pro with EMA ribbon, Multi-RSI, R:R zone, adaptive 1H/4H)
+        - 'cryptonexus' / 'binance_pro' (Default: Clean 1:1 TradingView-in-Binance with Position Tool + Price-Range Arrow)
+        - 'ai_researcher' (1:1 TradingView-in-Binance rotating 3 styles: Vertical Impulse Bar, Price-Range Box, Golden Zone + White Arrow)
         - 'tradingview' (TradingView Pro dark style with RSI sub-panel)
         - 'sada' / 'clean' (Pure landscape Binance screenshot - NO lines, NO logo)
         - 'mobile' / 'binance_mobile' (Authentic Binance Mobile App portrait screenshot)
