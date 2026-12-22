@@ -18,6 +18,8 @@ on:
         options:
           - ai_researcher
           - cryptonexus
+          - custom
+          - custom_image
           - sada
           - mobile
           - tradingview
@@ -39,6 +41,7 @@ on:
         type: choice
         options:
           - ai_researcher
+          - custom
           - technical
           - clean
           - reversal
@@ -87,10 +90,12 @@ jobs:
           BINANCE_SQUARE_OPENAPI_KEY: ${{ secrets.BINANCE_SQUARE_OPENAPI_KEY_2 }}
           DISABLE_CLAUDE_API: "true"
           DRY_RUN: "false"
-          CHART_STYLE: ${{ github.event.inputs.chart_style || 'ai_researcher' }}
+          CHART_STYLE: ${{ github.event.inputs.chart_style || vars.CHART_STYLE_2 || 'ai_researcher' }}
+          CUSTOM_CHART_IMAGE: ${{ vars.CUSTOM_CHART_IMAGE_2 || '' }}
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
-          POST_STYLE: ${{ github.event.inputs.post_style || 'ai_researcher' }}
+          POST_STYLE: ${{ github.event.inputs.post_style || vars.POST_STYLE_2 || 'ai_researcher' }}
+          CUSTOM_POST_TEMPLATE: ${{ vars.CUSTOM_POST_TEMPLATE_2 || '' }}
           MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || '15000000' }}
           COOLDOWN_HOURS: "4"
           DAILY_POST_LIMIT: "100"

@@ -1,11 +1,13 @@
 """Chart Generator: Creates authentic TradingView Pro and Binance App competitor-style charts."""
 import os
+import json
 import random
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Dict, Any
 import itertools
+import requests
 import pandas as pd
 import numpy as np
 import matplotlib
@@ -21,6 +23,29 @@ from src.technical_analysis import TradeSetup
 from src.market_scanner import compute_rsi
 
 logger = logging.getLogger(__name__)
+
+BASE_PROJECT_DIR = Path(__file__).resolve().parent.parent
+CUSTOM_CHART_STYLES_PATH = BASE_PROJECT_DIR / "custom_styles" / "chart_styles.json"
+CUSTOM_CHARTS_DIR = BASE_PROJECT_DIR / "custom_charts"
+CUSTOM_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def load_custom_chart_theme(theme_name: str = "default", custom_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Loads a user-defined chart theme dict from custom_styles/chart_styles.json."""
+    path = Path(custom_path) if custom_path else CUSTOM_CHART_STYLES_PATH
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return {}
+        theme = data.get(theme_name)
+        if theme is None and theme_name != "default":
+            theme = data.get("default")
+        return theme if isinstance(theme, dict) else {}
+    except Exception as exc:
+        logger.warning(f"Failed to load custom chart theme from {path}: {exc}")
+        return {}
 
 # Register real Windows Segoe UI & Arial fonts
 for font_file in ("segoeui.ttf", "segoeuib.ttf", "arial.ttf", "arialbd.ttf"):
@@ -230,6 +255,58 @@ class ChartGenerator:
         logger.info(f"Smart timeframe selector for {setup.coin}: 1h={score_1h:.2f}, 4h={score_4h:.2f} -> chose '{chosen}'")
         return chosen
 
+    def _resolve_custom_chart_image(self, setup: TradeSetup, custom_override: Optional[str] = None) -> Optional[Path]:
+        """
+        Resolves a user-supplied custom chart image:
+        1. CUSTOM_CHART_IMAGE env/override (local file path or http/https URL)
+        2. custom_charts/<COIN>.* (coin-specific image)
+        3. custom_charts/default.* (single default image)
+        4. Any image in custom_charts/ (rotates randomly)
+        """
+        raw = (custom_override if custom_override is not None else os.getenv("CUSTOM_CHART_IMAGE", "")).strip()
+        if raw:
+            if raw.startswith("http://") or raw.startswith("https://"):
+                try:
+                    resp = requests.get(raw, timeout=15)
+                    resp.raise_for_status()
+                    suffix = Path(raw.split("?")[0]).suffix.lower()
+                    if suffix not in CUSTOM_IMAGE_EXTS:
+                        suffix = ".png"
+                    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+                    out_file = self.output_dir / f"{setup.coin}_custom_image_{ts}{suffix}"
+                    out_file.write_bytes(resp.content)
+                    logger.info(f"Downloaded custom chart image from URL: {out_file}")
+                    return out_file
+                except Exception as exc:
+                    logger.warning(f"Failed to download CUSTOM_CHART_IMAGE URL ({raw}): {exc}")
+            else:
+                local_path = Path(raw)
+                if not local_path.is_absolute():
+                    local_path = BASE_PROJECT_DIR / local_path
+                if local_path.is_file() and local_path.suffix.lower() in CUSTOM_IMAGE_EXTS:
+                    logger.info(f"Using custom chart image file: {local_path}")
+                    return local_path
+                logger.warning(f"CUSTOM_CHART_IMAGE path not found or unsupported: {local_path}")
+
+        if CUSTOM_CHARTS_DIR.is_dir():
+            files = [p for p in CUSTOM_CHARTS_DIR.iterdir() if p.is_file() and p.suffix.lower() in CUSTOM_IMAGE_EXTS]
+            if files:
+                coin_upper = setup.coin.upper()
+                base_upper = coin_upper.replace("USDT", "")
+                for candidate in files:
+                    stem = candidate.stem.upper()
+                    if stem in (coin_upper, base_upper):
+                        logger.info(f"Using coin-specific custom chart image: {candidate}")
+                        return candidate
+                for candidate in files:
+                    if candidate.stem.lower() == "default":
+                        logger.info(f"Using default custom chart image: {candidate}")
+                        return candidate
+                picked = random.choice(files)
+                logger.info(f"Using custom chart image from custom_charts/: {picked}")
+                return picked
+        return None
+
     def generate_chart(
         self,
         setup: TradeSetup,
@@ -242,14 +319,33 @@ class ChartGenerator:
         Generates a chart according to requested or alternating style:
         - 'cryptonexus' / 'binance_pro' (Default: Clean 1:1 TradingView-in-Binance with Position Tool + Price-Range Arrow)
         - 'ai_researcher' (1:1 TradingView-in-Binance rotating 3 styles: Vertical Impulse Bar, Price-Range Box, Golden Zone + White Arrow)
+        - 'custom' / 'custom:<name>' (User-defined JSON theme in custom_styles/chart_styles.json)
+        - 'custom_image' (User-supplied static image from custom_charts/ or CUSTOM_CHART_IMAGE)
         - 'tradingview' (TradingView Pro dark style with RSI sub-panel)
         - 'sada' / 'clean' (Pure landscape Binance screenshot - NO lines, NO logo)
         - 'mobile' / 'binance_mobile' (Authentic Binance Mobile App portrait screenshot)
         - 'competitor' / 'binance' (Competitor landscape with trendlines, TP/SL levels, and watermark)
         - 'both' / 'alternate' (Alternates automatically on each post)
         """
-        chosen_style = (style or self.default_style).lower()
+        chosen_style = (style or self.default_style).strip().lower()
         raw_tf = (timeframe or getattr(self, "default_timeframe", "auto")).lower()
+
+        if chosen_style in ("custom_image", "my_image", "static_image", "image"):
+            custom_img = self._resolve_custom_chart_image(setup)
+            if custom_img is not None:
+                return custom_img
+            logger.warning("custom_image requested but no image found in custom_charts/ or CUSTOM_CHART_IMAGE. Falling back to cryptonexus.")
+            chosen_style = "cryptonexus"
+
+        if chosen_style == "custom" or chosen_style.startswith("custom:"):
+            theme_name = chosen_style.split(":", 1)[1].strip() if ":" in chosen_style else "default"
+            theme = load_custom_chart_theme(theme_name)
+            t_bars = bars_count or int(theme.get("bars_count", 38))
+            t_tf = raw_tf if (timeframe and raw_tf not in ("auto", "smart", "adaptive")) else str(theme.get("timeframe", raw_tf)).lower()
+            chosen_tf = self._choose_best_timeframe(setup, t_bars) if t_tf in ("auto", "smart", "adaptive") else t_tf
+            return self._render_tv_binance_clean(
+                setup, t_bars, filename_prefix, timeframe=chosen_tf, mode="custom", custom_theme=theme,
+            )
 
         if chosen_style in ("both", "alternate", "auto", "mix"):
             chosen_style = next(self._style_cycle)
@@ -1632,14 +1728,18 @@ class ChartGenerator:
         timeframe: str = "4h",
         mode: str = "cryptonexus",
         visual_variant: Optional[str] = None,
+        custom_theme: Optional[Dict[str, Any]] = None,
     ) -> Path:
         """
-        Renders an authentic 1:1 Square TradingView-in-Binance chart.
+        Renders an authentic 1:1 (or custom 16:9) TradingView-in-Binance chart.
         - mode='cryptonexus': Clean 1:1 TV-in-Binance chart with Position Tool + Price-Range Arrow Box.
         - mode='ai_researcher': Rotates across AI Researcher's 3 signature styles
           (Position Tool + Vertical Impulse Bar, Price-Range Arrow Box, or Golden Zone + White Arrow),
           with yellow dashed key liquidity level and smart Y-axis pill collision guard.
+        - mode='custom': Applies user JSON theme from custom_styles/chart_styles.json.
         """
+        theme = custom_theme or {}
+        is_custom = (mode == "custom")
         is_4h = (timeframe.lower() == "4h")
         if is_4h and setup.df_4h is not None and not setup.df_4h.empty:
             full_df = setup.df_4h.copy()
@@ -1656,12 +1756,16 @@ class ChartGenerator:
         effective_bars = min(bars_count, len(full_df))
         df = full_df.tail(effective_bars).copy()
 
-        bg_color = "#131722"
-        grid_color = "#1e222d"
-        up_color = "#089981"
-        down_color = "#f23645"
-        text_color = "#eaecef"
-        text_muted = "#787b86"
+        bg_color = str(theme.get("bg_color", "#131722"))
+        grid_color = str(theme.get("grid_color", "#1e222d"))
+        up_color = str(theme.get("up_color", "#089981"))
+        down_color = str(theme.get("down_color", "#f23645"))
+        text_color = str(theme.get("text_color", "#eaecef"))
+        text_muted = str(theme.get("text_muted", "#787b86"))
+        yellow_line_color = str(theme.get("yellow_line_color", "#e5c400"))
+        custom_arrow_color = str(theme.get("arrow_color", "#2962ff"))
+        aspect_str = str(theme.get("aspect", "1:1")).strip()
+        figsize = (10.6, 6.0) if aspect_str == "16:9" else (7.6, 7.6)
 
         mc = mpf.make_marketcolors(
             up=up_color,
@@ -1714,7 +1818,7 @@ class ChartGenerator:
             ylim=(y_min, y_max),
             update_width_config=dict(candle_linewidth=1.3, candle_width=0.62),
             returnfig=True,
-            figsize=(7.6, 7.6),
+            figsize=figsize,
             tight_layout=False,
             ylabel="",
         )
@@ -1787,11 +1891,15 @@ class ChartGenerator:
         chg_sign = "+" if diff_24h >= 0 else ""
 
         title_text = (
-            f"{base_sym}USDT · Binance"
-            if (not is_researcher or base_sym in ("BTC", "ETH"))
-            else f"{base_sym}USDT Last Price · Binance"
+            str(theme.get("title_format", "{BASE}USDT · Binance")).replace("{BASE}", base_sym).replace("{COIN}", setup.coin)
+            if is_custom
+            else (
+                f"{base_sym}USDT · Binance"
+                if (not is_researcher or base_sym in ("BTC", "ETH"))
+                else f"{base_sym}USDT Last Price · Binance"
+            )
         )
-        fig.text(0.040, 0.878, title_text, fontsize=14.5 if is_researcher else 15.0, color="#eaecef", fontweight="bold", va="center")
+        fig.text(0.040, 0.878, title_text, fontsize=14.5 if is_researcher else 15.0, color=text_color, fontweight="bold", va="center")
         fig.text(
             0.040, 0.838,
             f"{fmt_price(curr_p)}  {chg_sign}{fmt_price(abs(diff_24h)) if diff_24h >= 0 else '-' + fmt_price(abs(diff_24h))} ({chg_sign}{pct_24h:.2f}%)",
@@ -1799,7 +1907,8 @@ class ChartGenerator:
         )
 
         # Clean top-right mini buttons ([↓] and [⛶]) matching screenshot
-        if not is_researcher:
+        show_buttons = bool(theme.get("show_buttons", False)) if is_custom else (not is_researcher)
+        if show_buttons:
             btn1 = patches.FancyBboxPatch((0.725, 0.848), 0.052, 0.050, boxstyle="round,pad=0.004,rounding_size=0.010", transform=fig.transFigure, facecolor="#1e222d", edgecolor="#2a2e39", linewidth=0.9)
             fig.patches.append(btn1)
             fig.lines.extend([
@@ -1841,24 +1950,37 @@ class ChartGenerator:
                         entry_p = cand_entry
 
             x_coords = np.array([box_start, box_end])
-            main_ax.fill_between(x_coords, entry_p, tp_p, color=up_color, alpha=0.24, zorder=2)
-            main_ax.fill_between(x_coords, entry_p, sl_p, color=down_color, alpha=0.22, zorder=2)
-            main_ax.hlines(tp_p, box_start, box_end, colors=up_color, linestyles="-", linewidths=1.0, zorder=4)
-            main_ax.hlines(entry_p, box_start, box_end, colors="#787b86", linestyles="-", linewidths=0.8, zorder=4)
-            main_ax.hlines(sl_p, box_start, box_end, colors=down_color, linestyles="-", linewidths=1.0, zorder=4)
+            show_position_box = bool(theme.get("show_position_box", True)) if is_custom else True
+            if show_position_box:
+                main_ax.fill_between(x_coords, entry_p, tp_p, color=up_color, alpha=0.24, zorder=2)
+                main_ax.fill_between(x_coords, entry_p, sl_p, color=down_color, alpha=0.22, zorder=2)
+                main_ax.hlines(tp_p, box_start, box_end, colors=up_color, linestyles="-", linewidths=1.0, zorder=4)
+                main_ax.hlines(entry_p, box_start, box_end, colors=text_muted, linestyles="-", linewidths=0.8, zorder=4)
+                main_ax.hlines(sl_p, box_start, box_end, colors=down_color, linestyles="-", linewidths=1.0, zorder=4)
 
-            chosen_variant = visual_variant or (
-                random.choice(["impulse_bar", "price_range", "zone_arrow"]) if is_researcher else "price_range"
-            )
+            if visual_variant:
+                chosen_variant = visual_variant
+            elif is_custom:
+                c_variants = theme.get("variants", ["price_range"])
+                if not isinstance(c_variants, list) or not c_variants:
+                    c_variants = ["price_range"]
+                chosen_variant = str(random.choice(c_variants))
+            elif is_researcher:
+                chosen_variant = random.choice(["impulse_bar", "price_range", "zone_arrow"])
+            else:
+                chosen_variant = "price_range"
 
             yellow_p = None
-            if is_researcher and chosen_variant in ("impulse_bar", "zone_arrow"):
+            show_yellow_line = bool(theme.get("show_yellow_line", True)) if is_custom else (is_researcher and chosen_variant in ("impulse_bar", "zone_arrow"))
+            if show_yellow_line and (is_researcher or is_custom):
                 cand_y = entry_p + (tp_p - entry_p) * 0.78
                 if abs(cand_y - tp_p) / y_span >= 0.055 and abs(cand_y - curr_p) / y_span >= 0.055:
                     yellow_p = cand_y
-                    main_ax.axhline(yellow_p, color="#e5c400", linestyle=(0, (4, 3)), linewidth=1.1, alpha=0.9, zorder=3)
+                    main_ax.axhline(yellow_p, color=yellow_line_color, linestyle=(0, (4, 3)), linewidth=1.1, alpha=0.9, zorder=3)
 
-            if chosen_variant == "impulse_bar":
+            if chosen_variant == "none":
+                pass
+            elif chosen_variant == "impulse_bar":
                 # Signature AI Researcher thick solid vertical impulse bar beside last candles
                 bar_x = n_bars - 0.15
                 bar_w = 1.05
@@ -1889,7 +2011,7 @@ class ChartGenerator:
                 m_start = n_bars + 8.5
                 m_end = n_bars + 13.5
                 m_mid = (m_start + m_end) / 2.0
-                m_color = "#2962ff" if is_long else down_color
+                m_color = (custom_arrow_color if is_custom else "#2962ff") if is_long else down_color
                 m_alpha = 0.16
 
                 m_y0 = min(curr_p, tp_p)
@@ -1933,7 +2055,7 @@ class ChartGenerator:
             if entry_p != curr_p:
                 pill_specs.append((entry_p, "#787b86", "#ffffff", 10))
             if yellow_p is not None:
-                pill_specs.append((yellow_p, "#e5c400", "#131722", 10))
+                pill_specs.append((yellow_p, yellow_line_color, "#131722", 10))
 
             for pv, bg_p, fg_p, z_p in pill_specs:
                 pill_positions.append(pv)
@@ -1956,14 +2078,17 @@ class ChartGenerator:
             )
 
         # Suppress grey Y-axis tick labels that collide behind colored pills
-        fig.canvas.draw()
-        for tick_lbl in main_ax.get_yticklabels():
-            ty = tick_lbl.get_position()[1]
-            if any(abs(ty - pv) / y_span < 0.055 for pv in pill_positions):
-                tick_lbl.set_visible(False)
+        hide_ticks = bool(theme.get("hide_overlapping_ticks", True)) if is_custom else True
+        if hide_ticks:
+            fig.canvas.draw()
+            for tick_lbl in main_ax.get_yticklabels():
+                ty = tick_lbl.get_position()[1]
+                if any(abs(ty - pv) / y_span < 0.055 for pv in pill_positions):
+                    tick_lbl.set_visible(False)
 
         # Far-left subtle '>' sidebar tab + Bottom-left circular TV mark
-        if is_researcher:
+        show_sidebar_tab = bool(theme.get("show_sidebar_tab", False)) if is_custom else is_researcher
+        if show_sidebar_tab:
             tab_patch = patches.FancyBboxPatch(
                 (0.0, 0.115), 0.016, 0.045,
                 boxstyle="round,pad=0.002,rounding_size=0.008",
@@ -1972,9 +2097,11 @@ class ChartGenerator:
             fig.patches.append(tab_patch)
             fig.text(0.008, 0.137, ">", color="#131722", fontsize=8.5, fontweight="bold", ha="center", va="center", zorder=10)
 
-        tv_circle = patches.Circle((0.068, 0.065), 0.036, transform=main_ax.transAxes, facecolor="#1e222d", edgecolor="#2a2e39", linewidth=1.0, zorder=8)
-        main_ax.add_patch(tv_circle)
-        main_ax.text(0.068, 0.064, "TV", transform=main_ax.transAxes, color="#ffffff", fontsize=9.5, fontweight="bold", ha="center", va="center", zorder=9)
+        show_tv_badge = bool(theme.get("show_tv_badge", True)) if is_custom else True
+        if show_tv_badge:
+            tv_circle = patches.Circle((0.068, 0.065), 0.036, transform=main_ax.transAxes, facecolor=grid_color, edgecolor="#2a2e39", linewidth=1.0, zorder=8)
+            main_ax.add_patch(tv_circle)
+            main_ax.text(0.068, 0.064, "TV", transform=main_ax.transAxes, color=text_color, fontsize=9.5, fontweight="bold", ha="center", va="center", zorder=9)
 
         # Clean Bottom Timestamps (keep bottom-right corner clear for Binance auto-watermark)
         if n_bars >= 4:
@@ -1990,7 +2117,7 @@ class ChartGenerator:
 
         timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         prefix = filename_prefix or setup.coin
-        style_slug = "ai_researcher" if is_researcher else "cryptonexus"
+        style_slug = "custom" if is_custom else ("ai_researcher" if is_researcher else "cryptonexus")
         output_file = self.output_dir / f"{prefix}_{style_slug}_{active_tf}_{timestamp_str}.png"
 
         fig.savefig(output_file, dpi=145, facecolor=bg_color, edgecolor="none")

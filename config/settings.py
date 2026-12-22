@@ -100,6 +100,12 @@ class Settings:
     post_style: str = field(
         default_factory=lambda: os.getenv("POST_STYLE", "cryptonexus").strip().lower()
     )
+    custom_chart_image: str = field(
+        default_factory=lambda: os.getenv("CUSTOM_CHART_IMAGE", "").strip()
+    )
+    custom_post_template: str = field(
+        default_factory=lambda: os.getenv("CUSTOM_POST_TEMPLATE", "").strip()
+    )
 
     # Notifications & Alerts (Discord/Slack Webhook or Telegram Bot)
     webhook_url: str = field(

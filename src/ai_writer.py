@@ -1,8 +1,11 @@
 """AI Writer: Uses Anthropic Claude API (or diverse competitor-style templates) to generate punchy, varied Binance Square posts."""
+import os
+import json
 import random
 import time
 import logging
 import re
+from pathlib import Path
 from typing import Optional, Dict, Any, List
 from anthropic import Anthropic, APIError, RateLimitError
 from src.technical_analysis import TradeSetup
@@ -163,16 +166,57 @@ POST_STYLE_ARCHETYPE_MAP = {
 }
 
 
+CUSTOM_POST_STYLES_PATH = Path(__file__).resolve().parent.parent / "custom_styles" / "post_styles.json"
+
+
+class _SafeFormatDict(dict):
+    def __missing__(self, key: str) -> str:
+        return "{" + key + "}"
+
+
+def load_custom_post_templates(style_name: str = "default", custom_path: Optional[Path] = None) -> List[str]:
+    """
+    Loads user-defined custom post template(s) from CUSTOM_POST_TEMPLATE env var
+    or custom_styles/post_styles.json. Supports either a single string or a list of strings.
+    """
+    env_template = os.getenv("CUSTOM_POST_TEMPLATE", "").strip()
+    if env_template and style_name == "default":
+        return [env_template]
+
+    path = Path(custom_path) if custom_path else CUSTOM_POST_STYLES_PATH
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return []
+        raw_entry = data.get(style_name)
+        if raw_entry is None and style_name != "default":
+            raw_entry = data.get("default")
+        if isinstance(raw_entry, str) and raw_entry.strip():
+            return [raw_entry.strip()]
+        if isinstance(raw_entry, list):
+            return [str(x).strip() for x in raw_entry if str(x).strip()]
+    except Exception as exc:
+        logger.warning(f"Failed to load custom post templates from {path}: {exc}")
+    return []
+
+
 def normalize_post_style(style_str: Optional[str]) -> str:
-    """Normalizes user/config post style input to canonical archetype key."""
+    """Normalizes user/config post style input to canonical archetype key (supports 'custom' and 'custom:<name>')."""
     if not style_str:
         return "cryptonexus"
     raw = str(style_str).strip().lower()
+    if raw.startswith("custom:"):
+        named = raw.split(":", 1)[1].strip().split()[0]
+        return f"custom:{named}" if named else "custom"
     # Extract first token if user passed verbose string (e.g. "auto (Rotate all styles)" or "sniper - 🚀 Guys...")
     first_token = re.split(r"[\s\-_:(]+", raw)[0] if raw else "cryptonexus"
 
     for candidate in (first_token, raw):
         s = candidate.replace("-", "_").replace(" ", "_")
+        if s in ("custom", "my_style", "user", "custom_style"):
+            return "custom"
         if s in ("ai_researcher", "researcher", "aicrypto", "ai_crypto", "liquidity"):
             return "ai_researcher"
         if s in ("cryptonexus", "nexus", "creator", "signal_plan", "cryptonexus_signal_plan", "cryptonexus_btc"):
@@ -227,7 +271,7 @@ def get_sample_posts(coin: str = "BTC") -> Dict[str, str]:
     writer = AIWriter(disable_api=True)
     return {
         style: writer.generate_post_text(dummy_setup, post_style=style)
-        for style in ["cryptonexus", "ai_researcher", "clean", "sniper", "technical", "conversational", "danger_zone", "whale", "reversal"]
+        for style in ["cryptonexus", "ai_researcher", "custom", "clean", "sniper", "technical", "conversational", "danger_zone", "whale", "reversal"]
     }
 
 
@@ -393,6 +437,11 @@ class AIWriter:
         cashtag = f"${base_asset}"
         bias = "Bullish" if setup.direction == "LONG" else "Bearish"
         chosen_style = normalize_post_style(post_style or self.default_post_style)
+
+        # User-defined custom styles always render directly from custom_styles/post_styles.json
+        if chosen_style == "custom" or chosen_style.startswith("custom:"):
+            logger.info(f"Using user-defined custom post style ({chosen_style}).")
+            return self._generate_template_fallback(setup, cashtag, bias, post_style=chosen_style)
 
         # If Claude API is disabled or not configured, generate competitor template (free)
         if self.disable_api or not self.client or not self.api_key or self.api_key.startswith("your_"):
@@ -861,6 +910,49 @@ Strict Rules:
         }
 
         canonical_style = normalize_post_style(post_style)
+        if canonical_style == "custom" or canonical_style.startswith("custom:"):
+            custom_name = canonical_style.split(":", 1)[1] if ":" in canonical_style else "default"
+            custom_templates = load_custom_post_templates(custom_name)
+            if custom_templates:
+                chosen_tpl = random.choice(custom_templates)
+                ctx = _SafeFormatDict(
+                    cashtag=cashtag,
+                    coin=setup.coin,
+                    base_asset=base_asset,
+                    direction=direction.upper(),
+                    direction_lower=direction.lower(),
+                    action=action,
+                    bias=bias,
+                    entry=f_curr,
+                    entry_low=f_entry_low,
+                    entry_high=f_entry_high,
+                    tp1=f_tp1,
+                    tp2=f_tp2,
+                    tp3=f_tp3,
+                    sl=f_sl,
+                    p_entry_low=p_entry_low,
+                    p_entry_high=p_entry_high,
+                    p_tp1=p_tp1,
+                    p_tp2=p_tp2,
+                    p_tp3=p_tp3,
+                    p_sl=p_sl,
+                    pct_tp1=targets["pct_tp1"],
+                    pct_tp2=targets["pct_tp2"],
+                    pct_tp3=targets["pct_tp3"],
+                    pct_sl=targets["pct_sl"],
+                    risk_reward=setup.risk_reward,
+                    rsi_1h=setup.rsi_1h,
+                    rsi_4h=nexus["rsi_4h"],
+                    ma20_1h=f_ma20,
+                    key_level=f_key_level,
+                    level_type=level_type,
+                    opponents=opponents,
+                    timeframe=getattr(setup, "timeframe", "1h"),
+                    timeframe_upper=str(getattr(setup, "timeframe", "1h")).upper(),
+                )
+                return chosen_tpl.format_map(ctx).strip()
+            logger.warning(f"No custom post template found for '{custom_name}'. Falling back to cryptonexus.")
+            return templates_map["cryptonexus"]
         if canonical_style in templates_map:
             return templates_map[canonical_style]
         return random.choice(list(templates_map.values()))

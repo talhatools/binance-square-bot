@@ -1,0 +1,7 @@
+{
+  "default": [
+    "Guys, watching {cashtag} closely on the {timeframe_upper} chart! 👀\n\nBias: {direction} ({bias})\nEntry Zone: {entry_low} - {entry_high}\nTP1: {tp1} ({pct_tp1:.1f}%)\nTP2: {tp2} ({pct_tp2:.1f}%)\nTP3: {tp3} ({pct_tp3:.1f}%)\nSL: {sl} ({pct_sl:.1f}%)\n\nKey level: {key_level} | RSI(1H): {rsi_1h:.1f} | R:R 1:{risk_reward:.1f}\nManage your risk cleanly and let the setup play out.",
+    "Clean {direction} setup spotted on {cashtag} ({coin}).\n\nEntry: {entry}\nTarget: {tp3} ({pct_tp3:.1f}%)\nStop Loss: {sl} ({pct_sl:.1f}%)\n\nWatching {key_level} with R:R 1:{risk_reward:.1f}. Full structure on the chart below. 👇🏻"
+  ],
+  "short_vip": "{cashtag} {direction} ALERT\nEntry: {entry_low} - {entry_high}\nTP: {tp3}\nSL: {sl}\nR:R 1:{risk_reward:.1f}"
+}

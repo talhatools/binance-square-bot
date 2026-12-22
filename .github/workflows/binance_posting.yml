@@ -19,6 +19,8 @@ on:
         options:
           - cryptonexus
           - ai_researcher
+          - custom
+          - custom_image
           - tradingview
           - sada
           - mobile
@@ -43,6 +45,7 @@ on:
         options:
           - cryptonexus
           - ai_researcher
+          - custom
           - clean
           - auto
           - sniper
@@ -92,9 +95,11 @@ jobs:
           DISABLE_CLAUDE_API: "true"
           DRY_RUN: "false"
           CHART_STYLE: ${{ github.event.inputs.chart_style || vars.CHART_STYLE || 'cryptonexus' }}
+          CUSTOM_CHART_IMAGE: ${{ vars.CUSTOM_CHART_IMAGE || '' }}
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ vars.WATERMARK_TEXT || secrets.WATERMARK_TEXT || 'Talha Sniper' }}
           POST_STYLE: ${{ github.event.inputs.post_style || vars.POST_STYLE || 'cryptonexus' }}
+          CUSTOM_POST_TEMPLATE: ${{ vars.CUSTOM_POST_TEMPLATE || '' }}
           MIN_24H_QUOTE_VOLUME: ${{ github.event.inputs.min_volume_millions || vars.MIN_24H_QUOTE_VOLUME || '15000000' }}
           COOLDOWN_HOURS: "3"
           DAILY_POST_LIMIT: "100"
@@ -244,10 +249,12 @@ jobs:
           BINANCE_SQUARE_OPENAPI_KEY: ${{ secrets.BINANCE_SQUARE_OPENAPI_KEY_2 }}
           DISABLE_CLAUDE_API: "true"
           DRY_RUN: "false"
-          CHART_STYLE: "ai_researcher"
+          CHART_STYLE: ${{ vars.CHART_STYLE_2 || 'ai_researcher' }}
+          CUSTOM_CHART_IMAGE: ${{ vars.CUSTOM_CHART_IMAGE_2 || '' }}
           CHART_TIMEFRAME: ${{ vars.CHART_TIMEFRAME || 'auto' }}
           WATERMARK_TEXT: ${{ secrets.WATERMARK_TEXT_2 || vars.WATERMARK_TEXT_2 || 'Apex Ledger' }}
-          POST_STYLE: "ai_researcher"
+          POST_STYLE: ${{ vars.POST_STYLE_2 || 'ai_researcher' }}
+          CUSTOM_POST_TEMPLATE: ${{ vars.CUSTOM_POST_TEMPLATE_2 || '' }}
           MIN_24H_QUOTE_VOLUME: "15000000"
           COOLDOWN_HOURS: "4"
           DAILY_POST_LIMIT: "100"
