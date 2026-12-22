@@ -1,5 +1,10 @@
-"""License Key Manager: $0 SQLite-backed license keys with duration, first-activation, account lock & revoke."""
+"""License Key Manager: $0 SQLite & cryptographically signed offline license keys."""
+from __future__ import annotations
+import base64
 import hashlib
+import hmac
+import json
+import os
 import secrets
 import sqlite3
 import logging
@@ -8,12 +13,178 @@ from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Generator
+import requests
 
 logger = logging.getLogger(__name__)
 
 BASE_PROJECT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_LICENSE_DB = BASE_PROJECT_DIR / "data" / "licenses.db"
 KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # Excludes ambiguous 0/O/1/I
+SIGNED_KEY_PREFIX = "TS1"
+DEFAULT_EMBEDDED_SECRET_ENV = "LICENSE_SIGNING_SECRET"
+
+
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(text: str) -> bytes:
+    pad = "=" * ((4 - len(text) % 4) % 4)
+    return base64.urlsafe_b64decode((text + pad).encode("ascii"))
+
+
+def _get_trusted_utc_now(use_network_time: bool = True) -> datetime:
+    """
+    Returns current UTC datetime. When use_network_time=True, queries Binance public
+    server time so buyers cannot bypass expiration by rolling back their PC clock.
+    """
+    if use_network_time:
+        try:
+            resp = requests.get("https://api.binance.com/api/v3/time", timeout=5)
+            if resp.status_code == 200:
+                server_ms = resp.json().get("serverTime")
+                if server_ms:
+                    return datetime.fromtimestamp(float(server_ms) / 1000.0, tz=timezone.utc)
+        except Exception:
+            pass
+    return _now_utc()
+
+
+def create_signed_key(
+    signing_secret: str,
+    days: Optional[float] = None,
+    hours: Optional[float] = None,
+    lifetime: bool = False,
+    buyer_name: str = "",
+    plan: str = "standard",
+    bind_api_key: str = "",
+) -> Dict[str, Any]:
+    """
+    Creates a tamper-proof HMAC-SHA256 signed offline license key (format: TS1.<payload>.<sig>).
+    Only holders of `signing_secret` can mint valid keys. Works with zero database or server.
+    """
+    if not signing_secret or len(signing_secret.strip()) < 8:
+        raise ValueError("signing_secret must be at least 8 characters.")
+
+    now = _now_utc()
+    if lifetime:
+        exp_ts: Optional[int] = None
+        tag = "LIFE"
+    elif hours is not None:
+        if hours <= 0:
+            raise ValueError("hours must be positive.")
+        exp_ts = int((now + timedelta(hours=float(hours))).timestamp())
+        tag = _duration_tag(float(hours))
+    else:
+        d = 30.0 if days is None else float(days)
+        if d <= 0:
+            raise ValueError("days must be positive.")
+        exp_ts = int((now + timedelta(days=d)).timestamp())
+        tag = _duration_tag(d * 24.0)
+
+    payload: Dict[str, Any] = {
+        "p": (plan or "standard").strip(),
+        "b": (buyer_name or "").strip(),
+        "iat": int(now.timestamp()),
+        "exp": exp_ts,
+        "ah": _hash_api_key(bind_api_key)[:16] if bind_api_key.strip() else "",
+    }
+    payload_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    payload_b64 = _b64url_encode(payload_bytes)
+    sig_bytes = hmac.new(
+        signing_secret.strip().encode("utf-8"),
+        f"{SIGNED_KEY_PREFIX}.{payload_b64}".encode("ascii"),
+        hashlib.sha256,
+    ).digest()
+    sig_b64 = _b64url_encode(sig_bytes[:18])
+    full_key = f"{SIGNED_KEY_PREFIX}.{payload_b64}.{sig_b64}"
+
+    return {
+        "license_key": full_key,
+        "plan": payload["p"],
+        "buyer_name": payload["b"],
+        "duration_tag": tag,
+        "account_locked": bool(payload["ah"]),
+        "expires_at": datetime.fromtimestamp(exp_ts, tz=timezone.utc).isoformat() if exp_ts else None,
+    }
+
+
+def verify_signed_key(
+    license_key: str,
+    signing_secret: str,
+    api_key: str = "",
+    use_network_time: bool = True,
+) -> LicenseCheckResult:
+    """
+    Verifies an offline TS1.<payload>.<sig> license key:
+    - Validates HMAC-SHA256 signature (rejects any tampered key)
+    - Validates optional single-account SHA-256 lock against buyer's Binance API key
+    - Validates expiration against Binance server UTC time (prevents clock rollback cheating)
+    """
+    clean_key = (license_key or "").strip()
+    if not clean_key:
+        return LicenseCheckResult(False, "MISSING", "", reason="LICENSE_KEY is missing.")
+    if not signing_secret:
+        return LicenseCheckResult(False, "INVALID", clean_key, reason="License verification secret not configured.")
+
+    parts = clean_key.split(".")
+    if len(parts) != 3 or parts[0] != SIGNED_KEY_PREFIX:
+        return LicenseCheckResult(False, "INVALID", clean_key, reason="Malformed signed license key.")
+
+    prefix, payload_b64, sig_b64 = parts
+    expected_sig = _b64url_encode(
+        hmac.new(
+            signing_secret.strip().encode("utf-8"),
+            f"{prefix}.{payload_b64}".encode("ascii"),
+            hashlib.sha256,
+        ).digest()[:18]
+    )
+    if not hmac.compare_digest(sig_b64, expected_sig):
+        return LicenseCheckResult(False, "INVALID", clean_key, reason="Invalid or tampered license key signature.")
+
+    try:
+        payload = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
+    except Exception:
+        return LicenseCheckResult(False, "INVALID", clean_key, reason="Corrupted license payload.")
+
+    plan = str(payload.get("p", "standard"))
+    buyer = str(payload.get("b", ""))
+    bound_prefix = str(payload.get("ah", ""))
+    exp_ts = payload.get("exp")
+
+    # Single-account lock check
+    if bound_prefix:
+        if not api_key.strip():
+            return LicenseCheckResult(
+                False, "ACCOUNT_MISMATCH", clean_key, plan=plan, buyer_name=buyer,
+                reason="Binance Square API key required for this account-locked license.",
+            )
+        actual_prefix = _hash_api_key(api_key)[:16]
+        if not hmac.compare_digest(actual_prefix, bound_prefix):
+            return LicenseCheckResult(
+                False, "ACCOUNT_MISMATCH", clean_key, plan=plan, buyer_name=buyer,
+                reason="This license key is locked to a different Binance Square account.",
+            )
+
+    if exp_ts is not None:
+        now = _get_trusted_utc_now(use_network_time=use_network_time)
+        exp_dt = datetime.fromtimestamp(float(exp_ts), tz=timezone.utc)
+        rem_sec = (exp_dt - now).total_seconds()
+        if rem_sec <= 0:
+            return LicenseCheckResult(
+                False, "EXPIRED", clean_key, plan=plan, buyer_name=buyer,
+                expires_at=exp_dt.isoformat(), remaining_seconds=0.0, remaining_human="Expired",
+                reason=f"License key expired at {exp_dt.isoformat()}. Contact seller to renew.",
+            )
+        return LicenseCheckResult(
+            True, "ACTIVE", clean_key, plan=plan, buyer_name=buyer,
+            expires_at=exp_dt.isoformat(), remaining_seconds=rem_sec, remaining_human=_format_remaining(rem_sec),
+        )
+
+    return LicenseCheckResult(
+        True, "ACTIVE", clean_key, plan=plan, buyer_name=buyer,
+        expires_at=None, remaining_seconds=None, remaining_human="Lifetime",
+    )
 
 
 def _now_utc() -> datetime:

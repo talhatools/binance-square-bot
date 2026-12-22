@@ -131,18 +131,27 @@ class PostingBot:
 
         # 0. Optional Commercial License Enforcement (disabled by default for owner accounts)
         if getattr(self.settings, "enforce_license", False):
-            from src.license_manager import LicenseManager
-            lm = LicenseManager(db_path=getattr(self.settings, "license_db_path", None))
-            lic = lm.verify_and_activate(
-                license_key=getattr(self.settings, "license_key", ""),
-                api_key=getattr(self.settings, "square_openapi_key", ""),
-                activate=True,
-            )
+            import os
+            from src.license_manager import LicenseManager, SIGNED_KEY_PREFIX, verify_signed_key
+            lic_key = getattr(self.settings, "license_key", "")
+            api_key = getattr(self.settings, "square_openapi_key", "")
+            if lic_key.strip().startswith(f"{SIGNED_KEY_PREFIX}."):
+                signing_secret = os.getenv("LICENSE_SIGNING_SECRET", "").strip()
+                if not signing_secret:
+                    try:
+                        from config import _license_secret
+                        signing_secret = getattr(_license_secret, "SIGNING_SECRET", "")
+                    except ImportError:
+                        signing_secret = ""
+                lic = verify_signed_key(lic_key, signing_secret=signing_secret, api_key=api_key, use_network_time=True)
+            else:
+                lm = LicenseManager(db_path=getattr(self.settings, "license_db_path", None))
+                lic = lm.verify_and_activate(license_key=lic_key, api_key=api_key, activate=True)
             if not lic.valid:
                 logger.error(f"License check failed [{lic.status}]: {lic.reason}")
                 return None
             logger.info(
-                f"License ACTIVE [{lic.license_key}] | Plan: {lic.plan} | Remaining: {lic.remaining_human}"
+                f"License ACTIVE [{lic.plan}] | Remaining: {lic.remaining_human}"
             )
 
         # 1. Daily Post Limit Check

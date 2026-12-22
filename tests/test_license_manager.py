@@ -72,3 +72,46 @@ def test_expiry_extend_and_revoke(tmp_path: Path):
     assert lm.revoke_key(key, False) is True
     ok = lm.verify_and_activate(key, api_key="sara_api", activate=True)
     assert ok.valid is True
+
+
+def test_signed_offline_license_key_security():
+    from src.license_manager import create_signed_key, verify_signed_key
+
+    secret = "my_super_private_admin_secret_2026"
+    created = create_signed_key(
+        signing_secret=secret,
+        days=7,
+        buyer_name="Usman",
+        plan="weekly",
+        bind_api_key="usman_binance_api_123",
+    )
+    key = created["license_key"]
+    assert key.startswith("TS1.")
+
+    # Valid with matching secret & API key
+    res = verify_signed_key(key, signing_secret=secret, api_key="usman_binance_api_123", use_network_time=False)
+    assert res.valid is True
+    assert res.status == "ACTIVE"
+    assert res.plan == "weekly"
+
+    # Blocked on different Binance account
+    wrong_acc = verify_signed_key(key, signing_secret=secret, api_key="friend_api_999", use_network_time=False)
+    assert wrong_acc.valid is False
+    assert wrong_acc.status == "ACCOUNT_MISMATCH"
+
+    # Blocked if tampered by even 1 character
+    tampered = key[:-1] + ("A" if key[-1] != "A" else "B")
+    bad_sig = verify_signed_key(tampered, signing_secret=secret, api_key="usman_binance_api_123", use_network_time=False)
+    assert bad_sig.valid is False
+    assert bad_sig.status == "INVALID"
+
+    # Blocked with wrong signing secret
+    bad_sec = verify_signed_key(key, signing_secret="wrong_secret_1234", api_key="usman_binance_api_123", use_network_time=False)
+    assert bad_sec.valid is False
+    assert bad_sec.status == "INVALID"
+
+    # Lifetime key works cleanly
+    life = create_signed_key(signing_secret=secret, lifetime=True, buyer_name="VIP", plan="lifetime")
+    life_res = verify_signed_key(life["license_key"], signing_secret=secret, use_network_time=False)
+    assert life_res.valid is True
+    assert life_res.remaining_human == "Lifetime"

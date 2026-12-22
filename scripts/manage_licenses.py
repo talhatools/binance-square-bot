@@ -3,8 +3,14 @@ import argparse
 import sys
 from pathlib import Path
 
+import os
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.license_manager import LicenseManager, DEFAULT_LICENSE_DB
+from src.license_manager import (
+    LicenseManager,
+    DEFAULT_LICENSE_DB,
+    create_signed_key,
+    verify_signed_key,
+)
 
 
 def main():
@@ -43,6 +49,21 @@ def main():
 
     p_rst = sub.add_parser("reset-account", help="Clear Binance account lock so buyer can bind a new API key.")
     p_rst.add_argument("--key", required=True, help="License key to unbind.")
+
+    # Signed offline keys (for standalone buyer .exe — no server/DB needed!)
+    p_sc = sub.add_parser("create-signed", help="Generate a tamper-proof signed offline key (TS1....) for buyer .exe.")
+    p_sc.add_argument("--days", type=float, default=None, help="Duration in days (e.g. 1, 7, 30).")
+    p_sc.add_argument("--hours", type=float, default=None, help="Duration in hours (e.g. 24).")
+    p_sc.add_argument("--lifetime", action="store_true", help="Create a lifetime signed key.")
+    p_sc.add_argument("--buyer", type=str, default="", help="Buyer name / handle.")
+    p_sc.add_argument("--plan", type=str, default="standard", help="Plan name (trial, weekly, monthly, pro).")
+    p_sc.add_argument("--bind-api-key", type=str, default="", help="Lock key to buyer's Binance Square OpenAPI Key.")
+    p_sc.add_argument("--secret", type=str, default="", help="Signing secret (or set LICENSE_SIGNING_SECRET env var).")
+
+    p_sv = sub.add_parser("verify-signed", help="Verify a signed offline key (TS1....).")
+    p_sv.add_argument("--key", required=True, help="Signed TS1.... license key.")
+    p_sv.add_argument("--api-key", type=str, default="", help="Buyer's Binance Square OpenAPI Key.")
+    p_sv.add_argument("--secret", type=str, default="", help="Signing secret (or set LICENSE_SIGNING_SECRET env var).")
 
     args = parser.parse_args()
     lm = LicenseManager(db_path=args.db)
@@ -108,6 +129,38 @@ def main():
             print(f"License key not found: {args.key}")
             sys.exit(1)
         print(f"🔄 Account binding cleared for: {args.key}")
+
+    elif args.cmd == "create-signed":
+        secret = (args.secret or os.getenv("LICENSE_SIGNING_SECRET", "")).strip()
+        if not secret:
+            print("Error: Provide --secret or set LICENSE_SIGNING_SECRET environment variable.")
+            sys.exit(1)
+        info = create_signed_key(
+            signing_secret=secret,
+            days=args.days,
+            hours=args.hours,
+            lifetime=args.lifetime,
+            buyer_name=args.buyer,
+            plan=args.plan,
+            bind_api_key=args.bind_api_key,
+        )
+        print("\n✅ SIGNED OFFLINE LICENSE KEY CREATED (For Buyer .EXE)")
+        print("=" * 55)
+        print(f"Key            : {info['license_key']}")
+        print(f"Duration       : {info['duration_tag']}")
+        print(f"Expires (UTC)  : {info['expires_at'] or 'Lifetime'}")
+        print(f"Account Locked : {'YES' if info['account_locked'] else 'NO'}")
+        print(f"Plan / Buyer   : {info['plan']} / {info['buyer_name'] or '-'}")
+        print("=" * 55 + "\n")
+
+    elif args.cmd == "verify-signed":
+        secret = (args.secret or os.getenv("LICENSE_SIGNING_SECRET", "")).strip()
+        res = verify_signed_key(args.key, signing_secret=secret, api_key=args.api_key)
+        print(f"Valid: {res.valid} | Status: {res.status} | Remaining: {res.remaining_human}")
+        if res.expires_at:
+            print(f"Expires (UTC): {res.expires_at}")
+        if res.reason:
+            print(f"Reason: {res.reason}")
 
 
 if __name__ == "__main__":
