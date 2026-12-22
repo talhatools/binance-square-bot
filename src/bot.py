@@ -129,6 +129,22 @@ class PostingBot:
         elif force:
             logger.info("Force mode active: ignoring cooldown to prioritize immediate post creation.")
 
+        # 0. Optional Commercial License Enforcement (disabled by default for owner accounts)
+        if getattr(self.settings, "enforce_license", False):
+            from src.license_manager import LicenseManager
+            lm = LicenseManager(db_path=getattr(self.settings, "license_db_path", None))
+            lic = lm.verify_and_activate(
+                license_key=getattr(self.settings, "license_key", ""),
+                api_key=getattr(self.settings, "square_openapi_key", ""),
+                activate=True,
+            )
+            if not lic.valid:
+                logger.error(f"License check failed [{lic.status}]: {lic.reason}")
+                return None
+            logger.info(
+                f"License ACTIVE [{lic.license_key}] | Plan: {lic.plan} | Remaining: {lic.remaining_human}"
+            )
+
         # 1. Daily Post Limit Check
         daily_count = self.db.get_daily_post_count()
         logger.info(f"Today's Published Posts: {daily_count}/{self.settings.daily_post_limit}")

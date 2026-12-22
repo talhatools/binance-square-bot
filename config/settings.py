@@ -107,6 +107,17 @@ class Settings:
         default_factory=lambda: os.getenv("CUSTOM_POST_TEMPLATE", "").strip()
     )
 
+    # Commercial License Controls (disabled by default for owner accounts)
+    enforce_license: bool = field(
+        default_factory=lambda: get_bool_env("ENFORCE_LICENSE", default=False)
+    )
+    license_key: str = field(
+        default_factory=lambda: os.getenv("LICENSE_KEY", "").strip()
+    )
+    license_db_path: Path = field(
+        default_factory=lambda: Path(os.getenv("LICENSE_DB_PATH", str(BASE_DIR / "data" / "licenses.db")))
+    )
+
     # Notifications & Alerts (Discord/Slack Webhook or Telegram Bot)
     webhook_url: str = field(
         default_factory=lambda: os.getenv("ALERT_WEBHOOK_URL", "").strip()
