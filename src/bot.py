@@ -1,4 +1,6 @@
 """Bot Orchestrator: Executes the end-to-end 30-minute scanning and posting pipeline."""
+import hashlib
+import hmac
 import logging
 from typing import Optional, Dict, Any
 from config.settings import Settings
@@ -49,6 +51,37 @@ class PostingBot:
             telegram_bot_token=settings.telegram_bot_token,
             telegram_chat_id=settings.telegram_chat_id,
         )
+
+    def _check_account_lock(self) -> bool:
+        """
+        Verifies the configured Binance Square API key against an optional build-time
+        SHA-256 lock embedded in `config/_account_lock.py` (compiled into buyer .exe builds).
+        Owner/GitHub runs have no `_account_lock.py` module and always pass.
+        """
+        try:
+            from config import _account_lock
+            locked_hash = str(getattr(_account_lock, "LOCKED_API_HASH", "")).strip().lower()
+        except ImportError:
+            return True
+
+        if not locked_hash:
+            return True
+
+        api_key = (getattr(self.settings, "square_openapi_key", "") or "").strip()
+        if not api_key:
+            logger.error("Account-locked build: BINANCE_SQUARE_OPENAPI_KEY is missing in .env.")
+            return False
+
+        actual_hash = hashlib.sha256(api_key.encode("utf-8")).hexdigest().lower()
+        if not hmac.compare_digest(actual_hash, locked_hash):
+            logger.error(
+                "Account lock mismatch: This bot build is locked to a different Binance Square account "
+                "and cannot be shared or resold."
+            )
+            return False
+
+        logger.info("Account lock verified for authorized Binance Square account.")
+        return True
 
     def _resolve_binance_symbol(self, symbol: str) -> Optional[str]:
         """
@@ -129,7 +162,11 @@ class PostingBot:
         elif force:
             logger.info("Force mode active: ignoring cooldown to prioritize immediate post creation.")
 
-        # 0. Optional Commercial License Enforcement (disabled by default for owner accounts)
+        # 0. Embedded Single-Account Lock Check (for standalone buyer .exe builds; no license key needed)
+        if not self._check_account_lock():
+            return None
+
+        # 0b. Optional Commercial License Enforcement (disabled by default for owner accounts)
         if getattr(self.settings, "enforce_license", False):
             import os
             from src.license_manager import LicenseManager, SIGNED_KEY_PREFIX, verify_signed_key
