@@ -13,6 +13,7 @@ OUTPUT_ZIP = BASE_DIR / "Binance_Square_Bot_Commercial_Package.zip"
 INCLUDE_FILES = [
     "main.py",
     "requirements.txt",
+    "python.bat",
     "setup.bat",
     "run.bat",
     "start_bot.bat",
@@ -27,6 +28,8 @@ INCLUDE_DIRS = [
     ("config", "config"),
     ("src", "src"),
     ("scripts", "scripts"),
+    ("custom_styles", "custom_styles"),
+    ("custom_charts", "custom_charts"),
     (".github", ".github"),
 ]
 
@@ -36,6 +39,8 @@ EXCLUDE_PATTERNS = [
     ".pytest_cache",
     ".git",
     "package_for_client.py",
+    "manage_licenses.py",
+    "build_buyer_exe.py",
 ]
 
 
