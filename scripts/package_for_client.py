@@ -81,6 +81,14 @@ def create_package():
     (DIST_DIR / "logs").mkdir(exist_ok=True)
     (DIST_DIR / "charts").mkdir(exist_ok=True)
 
+    # 3b. Copy Buyer User Manual PDF right into package root
+    buyer_pdf = BASE_DIR / "docs" / "03_Buyer_User_Manual.pdf"
+    if buyer_pdf.exists():
+        shutil.copy2(buyer_pdf, DIST_DIR / "BUYER_USER_MANUAL.pdf")
+        print("  + BUYER_USER_MANUAL.pdf")
+    else:
+        print("  ! Warning: docs/03_Buyer_User_Manual.pdf not found")
+
     # 4. Create ZIP archive
     print(f"\nCompressing to {OUTPUT_ZIP.name}...")
     if OUTPUT_ZIP.exists():

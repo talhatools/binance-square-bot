@@ -131,6 +131,9 @@ def main():
             dst = DIST_APP_DIR / folder
             if src.exists() and not dst.exists():
                 shutil.copytree(src, dst)
+        buyer_pdf = BASE_DIR / "docs" / "03_Buyer_User_Manual.pdf"
+        if buyer_pdf.exists():
+            shutil.copy2(buyer_pdf, DIST_APP_DIR / "BUYER_USER_MANUAL.pdf")
 
         print("\n✅ ACCOUNT-LOCKED BUYER PACKAGE READY (NO PYTHON NEEDED, NO LICENSE KEY)!")
         print(f"Buyer  : {args.buyer}")
