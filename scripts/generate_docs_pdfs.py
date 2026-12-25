@@ -403,7 +403,61 @@ def build_pdf_1(styles):
         )
     )
 
-    s += section("5. Local Windows Commands & Commercial Packaging", styles)
+    s += section("5. How to Change Time, Volume, Styles & Limits", styles)
+    s.append(Paragraph("A. Change Account 2 Posting Interval (1h -> 30m, 2h, 3h, etc.)", styles["H2"]))
+    s.append(
+        Paragraph(
+            "Open <b>.github/workflows/binance_posting.yml</b> (around line 227 inside <b>publish_post_acc2</b>) and edit "
+            "the <b>elapsed &gt;= 3300</b> threshold. Because Account 1's Hostinger cron triggers every 15 minutes, set the "
+            "threshold slightly below your target interval (2-5 min buffer) so runs never miss a cycle:",
+            styles["Body"],
+        )
+    )
+    s.append(
+        make_table(
+            ["Desired Account 2 Interval", "Line to Set in binance_posting.yml", "Notes"],
+            [
+                ["Every 15 minutes", "elapsed >= 0  (or 600)", "Matches Account 1 speed."],
+                ["Every 30 minutes", "elapsed >= 1500", "25 min guard buffer."],
+                ["Every 45 minutes", "elapsed >= 2400", "40 min guard buffer."],
+                ["Every 1 hour (Current)", "elapsed >= 3300", "55 min guard buffer."],
+                ["Every 2 hours", "elapsed >= 6900", "115 min guard buffer."],
+                ["Every 3 hours", "elapsed >= 10500", "175 min guard buffer."],
+            ],
+            [48, 66, 62],
+            styles,
+        )
+    )
+
+    s.append(Paragraph("B. Change Account 1 Posting Interval", styles["H2"]))
+    s.append(bullet("<b>Cloud (Hostinger Cron):</b> Change your Hostinger cron schedule (e.g., */15 * * * * for 15m, */30 * * * * for 30m, or 0 * * * * for 1h). Note: Account 2 cannot run faster than Account 1's cron interval.", styles))
+    s.append(bullet("<b>Local Windows:</b> Change POST_INTERVAL_MINUTES in .env or enter a custom interval when starting start_bot.bat.", styles))
+
+    s.append(Paragraph("C. Change Minimum 24h Futures Volume ($15M+ default)", styles["H2"]))
+    s.append(bullet("<b>GitHub (No Code Edit):</b> Repo Settings -> Secrets and variables -> Actions -> <b>Variables</b> -> add/edit <b>MIN_24H_QUOTE_VOLUME</b> (e.g., 15000000 for $15M+, 25000000 for $25M+, 50000000 for $50M+).", styles))
+    s.append(bullet("<b>Manual Single Run:</b> Actions tab -> Run workflow -> fill <b>min_volume_millions</b> (e.g., 20).", styles))
+    s.append(bullet("<b>Local .env:</b> Edit MIN_24H_QUOTE_VOLUME=15000000 and restart the bot.", styles))
+    s.append(bullet("<b>Account 2 Hardcoded Env:</b> In binance_posting.yml under publish_post_acc2, update MIN_24H_QUOTE_VOLUME: \"15000000\" (and line 92 of binance_posting_account2.yml for manual runs).", styles))
+
+    s.append(Paragraph("D. Quick Reference: Where to Change Other Settings", styles["H2"]))
+    s.append(
+        make_table(
+            ["Setting", "GitHub Location", "Local PC Location"],
+            [
+                ["Account 1 Post / Chart Style", "Variables: POST_STYLE / CHART_STYLE", ".env: POST_STYLE / CHART_STYLE"],
+                ["Account 2 Post / Chart Style", "Variables: POST_STYLE_2 / CHART_STYLE_2", "Workflow binance_posting.yml (acc2 env)"],
+                ["Coin Cooldown Hours", "binance_posting.yml: COOLDOWN_HOURS (3h / 4h)", ".env: COOLDOWN_HOURS"],
+                ["Daily Post Limit", "binance_posting.yml: DAILY_POST_LIMIT (max 100)", ".env: DAILY_POST_LIMIT"],
+                ["Chart Timeframe (auto/1h/4h)", "Variables: CHART_TIMEFRAME", ".env: CHART_TIMEFRAME"],
+                ["Custom Post / Chart Template", "custom_styles/post_styles.json & chart_styles.json", "Same JSON files in folder"],
+                ["Direct Custom Chart Image", "custom_charts/ or Variable CUSTOM_CHART_IMAGE", "custom_charts/ or .env CUSTOM_CHART_IMAGE"],
+            ],
+            [48, 70, 58],
+            styles,
+        )
+    )
+
+    s += section("6. Local Windows Commands & Commercial Packaging", styles)
     s.append(
         code(
             "# Run 1 live cycle immediately\n"
@@ -427,7 +481,7 @@ def build_pdf_1(styles):
         )
     )
 
-    s += section("6. Error Codes & Troubleshooting", styles)
+    s += section("7. Error Codes & Troubleshooting", styles)
     s.append(
         make_table(
             ["Code / Symptom", "Cause", "Fix"],
@@ -444,7 +498,7 @@ def build_pdf_1(styles):
         )
     )
 
-    s += section("7. Resume / Portfolio Highlights (Copy-Paste Ready)", styles)
+    s += section("8. Resume / Portfolio Highlights (Copy-Paste Ready)", styles)
     s.append(
         Paragraph(
             "<b>Project Title:</b> Autonomous Multi-Account Binance Square Content &amp; Chart Automation Platform (Python, GitHub Actions, SQLite, Matplotlib)",
